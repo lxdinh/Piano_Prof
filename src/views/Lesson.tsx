@@ -15,6 +15,7 @@ import { useT } from '../i18n/useT';
 import { Fonts } from '../theme/tokens';
 import Icon, { IconName } from '../ui/Icon';
 import Maestro from '../ui/Maestro';
+import ConnectRow from '../ui/ConnectRow';
 import PPButton from '../ui/PPButton';
 import Piano from '../ui/Piano';
 import PopupCard from '../ui/PopupCard';
@@ -22,7 +23,9 @@ import { Segmented, StatChip } from '../ui/atoms';
 import { IconButton } from '../ui/Screen';
 import GlyphIcon, { GlyphName } from '../ui/GlyphIcon';
 import { LESSON_1, Lesson1, SongConfig, noteToMidi, KEY_LOW_MIDI, KEY_HIGH_MIDI, SHOW_LYRICS } from '../lesson1/data';
+import { BITES, Bite } from '../lesson1/firstLesson';
 import { lessonFor } from '../data/lessonCatalog';
+import { itemOrder } from '../data/progress';
 import { HwStatus, SimulatorPiano, HwMode } from '../lesson1/hal';
 import { useHardware } from '../state/HardwareProvider';
 import { LessonEngine, EngineUI, Speech, Cues, SongCtl } from '../lesson1/engine';
@@ -32,6 +35,7 @@ type Stage =
   | { kind: 'ticks'; count: number; filled: number; success: boolean }
   | { kind: 'quiz'; options: string[]; correct: number | null; wrong: { i: number; label: string } | null }
   | { kind: 'follow'; n: number; cur: number; name: string; done: boolean[] }
+  | { kind: 'practice'; chips: string[]; at: number }
   | { kind: 'song'; title: string; showLyrics: boolean; chart: { chord: string; lyric: string }[]; leftHand: boolean; statuses: string[]; beat: number }
   | null;
 
@@ -41,7 +45,8 @@ const CARD_W = 104;
 function lessonFacts(lesson: Lesson1) {
   const all = lesson.steps.flatMap((s) => s.segments);
   const chords = new Set(all.flatMap((s) => (s.type === 'waitChord' || s.type === 'waitChordCount' ? [s.notes.join()] : [])));
-  const songs = new Set(all.flatMap((s) => (s.type === 'playAlong' ? [s.song] : [])));
+  const songs = new Set(all.flatMap((s) =>
+    (s.type === 'playAlong' ? [s.song] : s.type === 'bite' && (BITES[s.id] as Bite).song ? [s.id] : [])));
   return { parts: lesson.steps.length, chords: chords.size, songs: songs.size };
 }
 
@@ -71,22 +76,24 @@ export default function Lesson() {
   const insets = useSafeAreaInsets();
   const kbH = isTablet ? 300 : 168; // keyboard grows on the roomy tablet canvas
   const awardedRef = useRef(false);
-  const itemId: string = params.item?.id ?? 'k2'; // the first lesson
+  const item = params.item ?? itemOrder()[0]; // opened on its own: the first lesson
+  const itemId: string = item.id;
   // A generated song course arrives as params.lesson (see songLessonGenerator);
   // a Learn-tab card finds its own in the catalog. Each resumes under its own key.
   const lesson: Lesson1 = params.lesson ?? lessonFor(itemId) ?? LESSON_1;
   const resumeKey = `pp_course_${itemId}_step`;
-  const title: string = params.item ? tr.item(itemId, params.item.title) : 'Find Middle C';
+  const title: string = tr.item(itemId, item.title);
   const facts = lessonFacts(lesson);
 
   const [phase, setPhase] = useState<'start' | 'run' | 'complete'>('start');
   const [savedStep, setSavedStep] = useState(0);
   // The facade is app-wide, so it may already be on a paired board — seed the
   // toggle from it rather than assuming the simulator.
-  const { hw, connect } = useHardware();
+  const { hw } = useHardware();
   const [mode, setMode] = useState<HwMode>(() => hw.mode);
   const [status, setStatus] = useState<HwStatus>(() => hw.backend.status);
-  const [bubble, setBubble] = useState('');
+  // What Maestro has said so far, and (recorded lines only) what is still to come.
+  const [bubble, setBubble] = useState({ said: '', rest: '' });
   const [talking, setTalking] = useState(false);
   const [mood, setMood] = useState('teach');
   const [paused, setPaused] = useState(false);
@@ -97,6 +104,8 @@ export default function Lesson() {
   const [downs, setDowns] = useState<Record<number, boolean>>({});
   const [xpTotal, setXpTotal] = useState(0);
   const [completeXp, setCompleteXp] = useState(0);
+  const [shaky, setShaky] = useState<string[]>([]);
+  const stars = shaky.length ? 2 : 3;
   const [starsIn, setStarsIn] = useState(0);
 
   const engineRef = useRef<LessonEngine | null>(null);
@@ -110,17 +119,18 @@ export default function Lesson() {
   const baseMood = useRef('teach');
   const nextCbRef = useRef<(() => void) | null>(null);
   const quizPickRef = useRef<((i: number) => void) | null>(null);
+  const laterRef = useRef<(() => void) | null>(null);
   const stageTokenRef = useRef(0);
   const songScrollRef = useRef<ScrollView | null>(null);
 
   const typeText = useCallback((text: string) => new Promise<void>((res) => {
     if (typeTimer.current) clearInterval(typeTimer.current);
     let i = 0;
-    setBubble('');
+    setBubble({ said: '', rest: '' });
     typeTimer.current = setInterval(() => {
       if (typePausedRef.current) return;
       i++;
-      setBubble(text.slice(0, i));
+      setBubble({ said: text.slice(0, i), rest: '' });
       if (i >= text.length) { if (typeTimer.current) clearInterval(typeTimer.current); res(); }
     }, 26);
   }), []);
@@ -162,7 +172,8 @@ export default function Lesson() {
       mascotTalking: (on) => setTalking(on),
       mascotAppear: () => {},
       typeText,
-      typeTextInstant: (text) => { if (typeTimer.current) clearInterval(typeTimer.current); setBubble(text); },
+      typeTextInstant: (text) => { if (typeTimer.current) clearInterval(typeTimer.current); setBubble({ said: text, rest: '' }); },
+      sayWords: (said, rest) => { if (typeTimer.current) clearInterval(typeTimer.current); setBubble({ said, rest }); },
       setPaused: (on) => setPaused(on),
       setTypePaused: (on) => { typePausedRef.current = on; },
       clearStage: () => { stageTokenRef.current++; setStage(null); setNextVisible(false); },
@@ -201,6 +212,12 @@ export default function Lesson() {
           all: () => setStage((s) => (s?.kind === 'follow' ? { ...s, done: s.done.map(() => true), cur: -1, name: '✓' } : s)),
         };
       },
+      showPractice: (chips, onLater) => {
+        stageTokenRef.current++;
+        laterRef.current = onLater;
+        setStage({ kind: 'practice', chips, at: 0 });
+        return { at: (n) => setStage((s) => (s?.kind === 'practice' ? { ...s, at: n } : s)) };
+      },
       showSong: (seg: SongConfig, title: string, showLyrics: boolean): SongCtl => {
         stageTokenRef.current++;
         const n = seg.chart.length;
@@ -232,7 +249,7 @@ export default function Lesson() {
       // no-op for Premium, so the unlimited-hearts perk needs no branch here.
       // Called through a ref so that rebinding it never rebuilds the engine.
       wrongAnswer: () => loseHeartRef.current(),
-      completeScreen: (xp) => { setCompleteXp(xp); setPhase('complete'); },
+      completeScreen: (xp, left) => { setCompleteXp(xp); setShaky([...left]); setPhase('complete'); },
       hideComplete: () => setPhase((p) => (p === 'complete' ? 'run' : p)),
       prefLyrics: () => SHOW_LYRICS,
     };
@@ -259,11 +276,11 @@ export default function Lesson() {
     if (phase !== 'complete') { setStarsIn(0); return; }
     if (!awardedRef.current) {
       awardedRef.current = true;
-      completeItem(itemId, 3, completeXp);
-      reward('gems', 3); // one per star, as applyCompletion pays
-      // every part has to be played right to get here → 3 stars
+      // Every part was played right → 3 stars; one or two left for next time → 2.
+      completeItem(itemId, stars, completeXp);
+      reward('gems', stars); // one per star, as applyCompletion pays
     }
-    const ts = [0, 1, 2].map((i) => setTimeout(() => { setStarsIn(i + 1); Cues.star(i); }, 500 + i * 360));
+    const ts = Array.from({ length: stars }, (_, i) => setTimeout(() => { setStarsIn(i + 1); Cues.star(i); }, 500 + i * 360));
     return () => ts.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
@@ -338,7 +355,10 @@ export default function Lesson() {
           <Maestro mood={mood} size={78} bg="#FFF0CE" ring={talking ? 4 : 0} ringColor="#58CC0266" float />
         </View>
         <View style={{ flex: 1, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 2, borderColor: colors.line, borderBottomWidth: 5, paddingVertical: 10, paddingHorizontal: 14, minHeight: 62, flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ flex: 1, fontFamily: Fonts.family.bold, fontSize: 17, lineHeight: 23, color: colors.ink }}>{bubble}</Text>
+          <Text accessibilityLabel={bubble.said + (bubble.rest ? ` ${bubble.rest}` : '')} style={{ flex: 1, fontFamily: Fonts.family.bold, fontSize: 17, lineHeight: 23, color: colors.ink }}>
+            {bubble.said}
+            {!!bubble.rest && <Text style={{ color: colors.inkFaint }}>{bubble.said ? ' ' : ''}{bubble.rest}</Text>}
+          </Text>
           <View style={{ flexDirection: 'row', gap: 6, marginLeft: 8 }}>
             <SpeechButton icon="chevronLeft" label="Previous line" onPress={() => engineRef.current?.prevLine()} />
             <SpeechButton icon="refresh" label="Say it again" onPress={() => engineRef.current?.replayLine()} />
@@ -415,6 +435,35 @@ export default function Lesson() {
           </View>
         )}
 
+        {stage?.kind === 'practice' && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Text style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 24 : 16, color: colors.greenInk }}>Your turn</Text>
+            <View
+              style={{ flexDirection: 'row', gap: stage.chips.length > 9 ? 4 : 7 }} accessible
+              accessibilityLabel={`${stage.at} of ${stage.chips.length} keys played`}
+            >
+              {stage.chips.map((c, i) => {
+                const done = i < stage.at;
+                const now = i === stage.at;
+                const size = (stage.chips.length > 9 ? 28 : 36) * (isTablet ? 1.5 : 1);
+                return (
+                  <View key={i} style={{
+                    width: size, height: size, borderRadius: size / 3, alignItems: 'center', justifyContent: 'center',
+                    borderWidth: 2.5, borderColor: done || now ? colors.green : colors.line,
+                    backgroundColor: done ? colors.green : colors.surface,
+                  }}>
+                    <Text style={{
+                      fontFamily: Fonts.family.black, fontSize: size / 2, lineHeight: size * 0.62,
+                      color: done ? '#fff' : now ? colors.greenInk : colors.inkFaint,
+                    }}>{c}</Text>
+                  </View>
+                );
+              })}
+            </View>
+            <PPButton label="Come back later" size={isTablet ? 'md' : 'sm'} variant="ghost" onPress={() => laterRef.current?.()} />
+          </View>
+        )}
+
         {stage?.kind === 'song' && (
           <View style={{ width: '100%', gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
@@ -483,7 +532,7 @@ export default function Lesson() {
               <View style={{ alignItems: isTablet ? 'center' : 'flex-start', paddingRight: isTablet ? 0 : 36 }}>
                 <Text numberOfLines={2} accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 30 : 25, lineHeight: isTablet ? 35 : 29, color: colors.ink, textAlign: isTablet ? 'center' : 'left' }}>{title}</Text>
                 <Text numberOfLines={2} style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft }}>
-                  {[params.item?.sub ? tr.sub(itemId, params.item.sub) : '', facts.parts > 1 ? `${facts.parts} short parts` : ''].filter(Boolean).join(' — ')}
+                  {[item.sub ? tr.sub(itemId, item.sub) : '', facts.parts > 1 ? `${facts.parts} short parts` : ''].filter(Boolean).join(' — ')}
                 </Text>
               </View>
               <Text style={{ fontFamily: Fonts.family.heavy, fontSize: 14, color: colors.ink }}>What will you play on?</Text>
@@ -499,17 +548,7 @@ export default function Lesson() {
                   Tap the keys on screen. Use several fingers for chords.
                 </Text>
               ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-                  <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: status.state === 'connected' ? colors.green : status.state === 'connecting' ? colors.gold : colors.inkFaint }} />
-                  <Text numberOfLines={2} style={{ flexShrink: 1, fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }}>
-                    {status.state === 'connected' ? (status.detail || 'Connected')
-                      : status.state === 'connecting' ? 'Looking for your light strip…'
-                        : 'Your light strip is not connected yet.'}
-                  </Text>
-                  {status.state !== 'connected' && status.state !== 'connecting' && (
-                    <PPButton label="Connect" size="sm" variant="sky" onPress={() => { connect().catch(() => {}); }} />
-                  )}
-                </View>
+                <ConnectRow />
               )}
               <PPButton
                 label={savedStep > 0 ? `Resume part ${savedStep + 1}` : tr('common.start')} size={isTablet ? 'lg' : 'md'} variant="green"
@@ -526,7 +565,7 @@ export default function Lesson() {
           <View style={{ flexDirection: isTablet ? 'column' : 'row', alignItems: 'center', gap: isTablet ? 14 : 26, width: '100%' }}>
             <Maestro mood="trophy" size={isTablet ? 128 : 148} bg="#FFE38A" ring={5} ringColor={colors.surface} float />
             <View style={{ flex: isTablet ? undefined : 1, alignItems: isTablet ? 'center' : 'flex-start', gap: 8 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible accessibilityLabel="3 of 3 stars">
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible accessibilityLabel={`${stars} of 3 stars`}>
                 {[0, 1, 2].map((i) => (
                   <View key={i} style={{ opacity: starsIn > i ? 1 : 0.18 }}>
                     <Icon name="star" size={isTablet ? 56 : 42} color={colors.gold} />
@@ -534,7 +573,9 @@ export default function Lesson() {
                 ))}
               </View>
               <Text accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 32 : 26, lineHeight: isTablet ? 37 : 30, color: colors.ink }}>{tr('complete.title')}</Text>
-              <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 15, color: colors.inkSoft }}>{title}</Text>
+              <Text numberOfLines={shaky.length ? 2 : 1} style={{ fontFamily: Fonts.family.bold, fontSize: 15, color: colors.inkSoft }}>
+                {shaky.length ? `Worth another go next time: ${shaky.join(', ')}` : title}
+              </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18, marginVertical: 4 }}>
                 {([
                   ['xp', `+${completeXp} XP`, completeXp],

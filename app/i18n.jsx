@@ -237,8 +237,8 @@ Object.assign(window, { PP_I18N_2, PP_ITEM_I18N, tItem, tLevel, tUnit });
 /* Localized titles for the new Kindergarten / University / Master shelf items (songs keep their titles). */
 Object.assign(PP_ITEM_I18N, {
   k1: { title:{en:"First 3 Notes",zh:"最初三个音",es:"Las 3 primeras notas",fr:"Les 3 premières notes",de:"Die ersten 3 Töne",ja:"最初の3つの音",ko:"첫 세 음",vi:"3 nốt đầu tiên",pt:"As 3 primeiras notas",it:"Le prime 3 note"} },
-  k2: { title:{en:"Find Middle C",zh:"找到中央 C",es:"Encuentra el Do central",fr:"Trouve le Do central",de:"Finde das mittlere C",ja:"真ん中のドを探す",ko:"가온 도 찾기",vi:"Tìm nốt Đô giữa",pt:"Ache o Dó central",it:"Trova il Do centrale"},
-        sub:{en:"Your home base",zh:"你的大本营",es:"Tu base",fr:"Ton point d'ancrage",de:"Dein Heimatton",ja:"きみの基地",ko:"너의 홈 베이스",vi:"Vị trí gốc của bạn",pt:"Sua base",it:"La tua base"} },
+  k2: { title:{en:"Your First Lesson",zh:"你的第一堂课",es:"Tu primera lección",fr:"Ta première leçon",de:"Deine erste Stunde",ja:"はじめてのレッスン",ko:"첫 번째 레슨",vi:"Bài học đầu tiên",pt:"Sua primeira aula",it:"La tua prima lezione"},
+        sub:{en:"From Middle C to a real song",zh:"从中央 C 到一首真正的曲子",es:"Del Do central a una canción de verdad",fr:"Du Do central à un vrai morceau",de:"Vom mittleren C zum echten Lied",ja:"真ん中のドから本物の曲まで",ko:"가온 도에서 진짜 곡까지",vi:"Từ nốt Đô giữa đến một bài thật",pt:"Do Dó central a uma música de verdade",it:"Dal Do centrale a una vera canzone"} },
   k4: { title:{en:"Loud & Soft",zh:"强与弱",es:"Fuerte y suave",fr:"Fort et doux",de:"Laut & Leise",ja:"強弱",ko:"셈과 여림",vi:"To & nhỏ",pt:"Forte e suave",it:"Forte e piano"},
         sub:{en:"Dynamics for tiny hands",zh:"小手也能玩的力度",es:"Dinámica para manos pequeñas",fr:"Les nuances pour petites mains",de:"Dynamik für kleine Hände",ja:"小さな手のための強弱",ko:"작은 손을 위한 셈여림",vi:"Sắc thái cho bàn tay nhỏ",pt:"Dinâmica para mãos pequenas",it:"Dinamica per manine"} },
   u1: { title:{en:"Jazz Voicings",zh:"爵士和声配置",es:"Voicings de jazz",fr:"Voicings jazz",de:"Jazz-Voicings",ja:"ジャズ・ボイシング",ko:"재즈 보이싱",vi:"Hợp âm jazz",pt:"Voicings de jazz",it:"Voicing jazz"},

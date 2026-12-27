@@ -11,6 +11,7 @@ import {
   noteToMidi, chordDisplayName,
 } from './data';
 import { HwFacade } from './hal';
+import { Teacher } from './teacher';
 import { PlayedNote, Dynamic, evaluateNote, DYN_VELOCITY } from './evaluation';
 import { targetColor, scaleRgb, Hand, Finger } from '../theme/handColors';
 import * as pianoEngine from '../audio/pianoEngine';
@@ -101,6 +102,7 @@ const Backing = {
 export interface TicksCtl { fill(n: number): void; success(): void; }
 export interface QuizCtl { wrong(i: number, label: string): void; correct(i: number): void; }
 export interface FollowCtl { current(i: number, name: string): void; done(i: number): void; all(): void; }
+export interface PracticeCtl { at(done: number): void; }
 export interface SongCtl { gate(i: number): void; hit(i: number): void; preview(i: number): void; beat(b: number): void; end(): void; }
 
 export interface EngineUI {
@@ -111,6 +113,8 @@ export interface EngineUI {
   mascotAppear(): void;
   typeText(text: string): Promise<void>;
   typeTextInstant(text: string): void;
+  /** The recorded teacher: what he has said of the line so far, and what is to come. */
+  sayWords(said: string, rest: string): void;
   setPaused(on: boolean): void;
   setTypePaused(on: boolean): void;
   clearStage(): void;
@@ -119,6 +123,8 @@ export interface EngineUI {
   showQuiz(options: string[], onPick: (i: number) => void): QuizCtl;
   showNext(cb: () => void): void;
   showFollow(n: number): FollowCtl;
+  /** The learner's turn, one chip per key; `onLater` = "come back to it later". */
+  showPractice(chips: string[], onLater: () => void): PracticeCtl;
   showSong(seg: SongConfig, title: string, showLyrics: boolean): SongCtl;
   awardXP(amount: number, total: number): void;
   /**
@@ -132,7 +138,8 @@ export interface EngineUI {
    * would empty a five-heart budget in one bar.
    */
   wrongAnswer(): void;
-  completeScreen(xp: number): void;
+  /** `shaky` = what is worth practising again, in plain words; empty if all went well. */
+  completeScreen(xp: number, shaky: string[]): void;
   hideComplete(): void;
   prefLyrics(): boolean;
 }
@@ -157,6 +164,7 @@ export class LessonEngine {
   private segSpeaking = false;
   private resumeFn: (() => void) | null = null;
   private trail: { step: number; seg: number }[] = [];
+  private teacher: Teacher;
 
   // The facade outlives this engine (it belongs to HardwareProvider), so these
   // have to come back off in stop() — otherwise a second lesson would be graded
@@ -165,6 +173,16 @@ export class LessonEngine {
 
   constructor(lesson: Lesson1, hal: HwFacade, ui: EngineUI, resumeKey = LS_NS + 'step') {
     this.L = lesson; this.hal = hal; this.ui = ui; this.resumeKey = resumeKey;
+    this.teacher = new Teacher({
+      ui, hal,
+      spare: { speak: (t) => Speech.speak(t), cancel: () => Speech.cancel(), estimate: (t) => Speech.estimate(t) },
+      silent: () => Speech.muted,
+      paused: () => this.paused,
+      listen: (down) => { this.waiter = down ? { down } : null; },
+      onSkip: (fn) => { this.skipFn = fn; },
+      wrongKey: (note) => this.wrongKey(note),
+      rightKey: () => Cues.correct(),
+    });
     this.offs = [
       hal.onNoteOn((note, vel, t) => this.noteOn(note, vel, t)),
       hal.onNoteOff((note, _relVel, _t, durMs) => this.noteOff(note, durMs)),
@@ -187,9 +205,12 @@ export class LessonEngine {
     if (w?.up) { try { w.up(note); } catch { /* ignore */ } }
   }
 
-  start(step = 0) { void this.gotoStep(step); }
+  start(step = 0) {
+    if (step === 0) this.teacher.reset();
+    void this.gotoStep(step);
+  }
   stop() {
-    this.run++; Speech.cancel(); Backing.stop(); this.hal.ledClear();
+    this.run++; this.teacher.dispose(); Speech.cancel(); Backing.stop(); this.hal.ledClear();
     this.cancelWaits();
     this.offs.forEach((off) => off());
     this.offs = [];
@@ -201,7 +222,7 @@ export class LessonEngine {
     this.paused = false;
     if (this.resumeFn) { const r = this.resumeFn; this.resumeFn = null; r(); }
     this.ui.setPaused(false); this.ui.setTypePaused(false);
-    Speech.cancel(); this.hal.ledClear(); Backing.stop();
+    this.teacher.stop(); Speech.cancel(); this.hal.ledClear(); Backing.stop();
     this.ui.clearStage(); this.ui.hideComplete(); this.ui.mascotTalking(false);
     this.stepIdx = i;
     this.trail = this.trail.filter((e) => e.step < i || (e.step === i && e.seg < fromSeg));
@@ -216,8 +237,10 @@ export class LessonEngine {
       if (this.run !== tk) return;
       while (this.paused) { await this.gate(); if (this.run !== tk) return; }
       const sg = step.segments[s];
-      if (sg.type === 'typeSay' || sg.type === 'say' || sg.type === 'sayWithSeq' || sg.type === 'quiz') this.trailPush(i, s);
+      if (sg.type === 'typeSay' || sg.type === 'say' || sg.type === 'sayWithSeq' || sg.type === 'quiz'
+        || sg.type === 'talk' || sg.type === 'bite') this.trailPush(i, s);
       this.ui.progress(i, s, step.segments.length);
+      this.teacher.prepare(step.segments[s + 1]);
       try { await this.exec(sg, tk); } catch (e) { console.error('segment failed', sg, e); }
       if (this.run !== tk) return;
       this.skipAll = false;
@@ -300,11 +323,14 @@ export class LessonEngine {
       case 'songDemo': return this.songDemo(seg, tk);
       case 'playAlong': return this.playAlong(seg, tk);
       case 'quiz': return this.quiz(seg);
+      case 'talk': this.lastLine = ''; return this.teacher.talk(seg.clip);
+      case 'bite': this.lastLine = ''; return this.teacher.bite(seg.id);
+      case 'comeBack': return this.teacher.comeBack(!!seg.last);
       case 'nextButton': return this.nextButton();
       case 'awardXP': return this.awardXP(seg.amount);
       case 'lessonCompleteScreen':
         AsyncStorage.removeItem(this.resumeKey).catch(() => {});
-        this.ui.completeScreen(this.xp);
+        this.ui.completeScreen(this.xp, this.teacher.kept);
         return;
     }
   }
@@ -320,7 +346,8 @@ export class LessonEngine {
     this.ui.mascotTalking(false);
   }
   replayLine() {
-    if (this.paused || !this.lastLine || this.segSpeaking) return;
+    if (this.paused || this.teacher.replay()) return;
+    if (!this.lastLine || this.segSpeaking) return;
     Speech.cancel();
     this.ui.mascotTalking(true);
     void this.ui.typeText(this.lastLine);
@@ -335,10 +362,12 @@ export class LessonEngine {
     if (this.paused) {
       this.paused = false;
       this.ui.setPaused(false); this.ui.setTypePaused(false);
+      this.teacher.resume();
       const r = this.resumeFn; this.resumeFn = null; r?.();
     } else {
       this.paused = true;
       this.ui.setPaused(true); this.ui.setTypePaused(true);
+      this.teacher.pause();
       Speech.cancel(); // RN speech can't freeze mid-word; the line resumes at the next segment
     }
   }

@@ -3,8 +3,8 @@
 // Every card used to open the same Lesson 1, whatever its title said, and they
 // all shared one saved position: finishing half of "Pop Chords I" resumed
 // "Jazz Voicings" half way through. Lesson 1 was written as one long session
-// whose sections cover four of the cards, so each card now opens its own part;
-// First 3 Notes and Twinkle Twinkle have lessons of their own.
+// whose sections cover three of the cards, so each card now opens its own part;
+// the first lesson, First 3 Notes and Twinkle Twinkle have lessons of their own.
 //
 // Cards without an entry here have no lesson written yet. The Learn tab shows
 // them as coming soon — never locked behind Premium, because paying for a
@@ -12,11 +12,12 @@
 //
 // TO ADD A LESSON: write its steps, add the card's id below, and it unlocks.
 import { LESSON_1, Lesson1, LessonStep, Segment } from '../lesson1/data';
+import { FIRST_LESSON } from '../lesson1/firstLesson';
 import { generateSongLesson } from '../omr/songLessonGenerator';
 import { builtinSong } from './builtinSongs';
 
 /** Sections of Lesson 1, by position in the script. */
-const PART = { firstTouch: 0, sevenNotes: 1, fourChords: 2, followLight: 3, firstSongs: 4, feeling: 5, leftHand: 6 };
+const PART = { sevenNotes: 1, fourChords: 2, followLight: 3, firstSongs: 4, feeling: 5, leftHand: 6 };
 
 const ENDING = new Set<Segment['type']>(['awardXP', 'lessonCompleteScreen']);
 
@@ -99,7 +100,7 @@ const FIRST_THREE_NOTES: Lesson1 = { steps: [
 ] };
 
 const LESSONS: Record<string, () => Lesson1> = {
-  k2: () => fromLesson1([PART.firstTouch], 20, 'You found Middle C, your home base. Every pianist starts there!'),
+  k2: () => FIRST_LESSON,
   k1: () => FIRST_THREE_NOTES,
   k3: () => generateSongLesson(builtinSong('twinkle')).lesson,
   k4: () => fromLesson1([PART.feeling], 20, 'Loud and soft, both under your control. Well played!'),

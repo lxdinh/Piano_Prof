@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from 'expo-av';
 import { PIANO_SAMPLES, SAMPLE_MIN_MIDI, SAMPLE_MAX_MIDI } from './pianoSampleMap';
 
@@ -90,10 +91,18 @@ export async function playMidi(midi: number, volume = 0.9): Promise<void> {
   try {
     // One trip to the native player, not two: setting the volume first and then
     // replaying made every note wait for an extra round trip before it sounded.
+    // (In a browser there is no such trip, but the volume would only change once
+    // the note is already sounding, so there it does go first.)
+    if (Platform.OS === 'web') await sound.setStatusAsync({ volume });
     await sound.replayAsync({ volume });
   } catch {
     // a sound mid-unload can throw; ignore
   }
+}
+
+/** Have these notes ready, so the first press or strike sounds without a wait. */
+export function warm(midis: number[]): void {
+  midis.forEach((m) => { void getSound(m); });
 }
 
 /** Play several notes together (a chord). Optional small roll for realism. */

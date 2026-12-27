@@ -37,13 +37,15 @@ interface RouterAPI {
 
 const Ctx = createContext<RouterAPI | null>(null);
 
-export function RouterProvider({ screens, initial = 'splash' }: {
+export function RouterProvider({ screens, initial = 'splash', behind }: {
   screens: ScreenRegistry; initial?: ScreenName;
+  /** Where "back" leads from the first screen; nowhere if left out. */
+  behind?: ScreenName;
 }) {
   const { colors } = useAppTheme();
   const [screen, setScreen] = useState<ScreenName>(initial);
   const [params, setParams] = useState<ScreenParams>({});
-  const historyRef = useRef<{ screen: ScreenName; params: ScreenParams }[]>([]);
+  const historyRef = useRef<{ screen: ScreenName; params: ScreenParams }[]>(behind ? [{ screen: behind, params: {} }] : []);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [rewards, setRewards] = useState<Reward[]>([]);

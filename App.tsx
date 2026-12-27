@@ -25,13 +25,19 @@ import * as trustedTime from './src/services/trustedTime';
 // Start crash reporting as early as possible (no-op until a DSN is set).
 initTelemetry();
 
+// The one-file version for trying a lesson on a computer (tools/onefile) opens on
+// the first lesson; the app itself opens on its title screen.
+const TRY_LESSON = process.env.EXPO_PUBLIC_TRY_LESSON === '1';
+
 function Root() {
   return (
     <>
       {/* Immersive game: no OS status bar. */}
       <StatusBar hidden />
       <SoundSettings />
-      <RouterProvider screens={registry} initial="splash" />
+      {TRY_LESSON
+        ? <RouterProvider screens={registry} initial="lesson" behind="home" />
+        : <RouterProvider screens={registry} initial="splash" />}
     </>
   );
 }

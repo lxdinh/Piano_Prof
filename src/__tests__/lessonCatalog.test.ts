@@ -28,8 +28,9 @@ describe('Learn-tab lessons', () => {
   });
 
   it('teaches what the title promises', () => {
-    expect(itemOrder()[0].title).toBe('Find Middle C'); // "Welcome to your very first piano lesson"
-    expect(JSON.stringify(lessonFor('k2'))).toContain('Middle C');
+    expect(itemOrder()[0].id).toBe('k2'); // the recorded first lesson
+    expect(JSON.stringify(lessonFor('k2'))).toContain('middleC');
+    expect(JSON.stringify(lessonFor('k2'))).toContain('odeAll');
     // First 3 Notes asks for C, D and E and nothing else
     const asked = new Set(lessonFor('k1')!.steps.flatMap((s) => s.segments).flatMap((s) =>
       s.type === 'waitPressCount' ? [s.note] : s.type === 'waitPressOrdered' ? s.notes : []));

@@ -5,7 +5,7 @@ import { render, act } from '@testing-library/react-native';
 jest.mock('../feedback/haptics', () => ({ tap: jest.fn() }));
 
 /* eslint-disable import/first */
-import Piano, { keyAt } from '../ui/Piano';
+import Piano, { keyAt, onWhite } from '../ui/Piano';
 import { StageScaleContext } from '../nav/StageScale';
 import { SimulatorPiano } from '../lesson1/hal';
 /* eslint-enable import/first */
@@ -117,5 +117,14 @@ describe('SimulatorPiano', () => {
     sim.onNoteOn(on);
     sim.keyDown(60); sim.keyDown(60);
     expect(on).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('lights on the white keys', () => {
+  it('leaves a full-strength colour alone, and turns a dim one into a pale tint', () => {
+    expect(onWhite('rgb(66,153,2)')).toBe('rgb(66,153,2)');
+    expect(onWhite('#58CC02')).toBe('#58CC02');
+    expect(onWhite('rgb(12,28,0)')).toBe('rgb(216,232,204)');
+    expect(onWhite('rgb(0,0,0)')).toBe('rgb(255,255,255)');
   });
 });

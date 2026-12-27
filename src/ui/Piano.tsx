@@ -61,6 +61,18 @@ export function keyAt(
 
 /** A single LED. Outside LedStrip on purpose: defined inside, React saw a new
  *  component every frame and rebuilt every dot 25 times a second. */
+/** Colours at full strength have at least this much of their strongest part. */
+const FULL = 140;
+/** A dim light on a white key is a pale tint of its colour. Used as it is, the
+ *  darker shade meant for the strip turned the key almost black. */
+export function onWhite(c: string): string {
+  const m = /^rgb\((\d+),(\d+),(\d+)\)$/.exec(c);
+  if (!m) return c;
+  const rgb = m.slice(1).map(Number);
+  const pale = 255 * (1 - Math.min(1, Math.max(...rgb) / FULL));
+  return pale ? `rgb(${rgb.map((v) => Math.min(255, Math.round(v + pale))).join(',')})` : c;
+}
+
 function Dot({ x, c }: { x: number; c?: string }) {
   return (
     <View style={{
@@ -218,7 +230,7 @@ export default function Piano({
           {/* white keys */}
           <View pointerEvents="none" style={{ flexDirection: 'row', height: '100%', gap: KEY_GAP }}>
             {whites.map((m) => {
-              const c = lit[m]; const isP = pressed[m] || downs[m];
+              const c = lit[m] && onWhite(lit[m]); const isP = pressed[m] || downs[m];
               const octLabel = octaveLabels && m % 12 === 0 ? `C${Math.floor(m / 12) - 1}` : null;
               return (
                 <View

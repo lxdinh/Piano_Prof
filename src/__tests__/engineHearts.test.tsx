@@ -39,6 +39,8 @@ function makeUI() {
     mascotTalking: jest.fn(),
     mascotAppear: jest.fn(),
     typeText: jest.fn(async () => {}),
+    sayWords: jest.fn(),
+    showPractice: jest.fn(() => ({ at: jest.fn() })),
     typeTextInstant: jest.fn(),
     setPaused: jest.fn(),
     setTypePaused: jest.fn(),

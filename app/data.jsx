@@ -37,7 +37,7 @@ const PP_SHELVES = [
     levelId: "kg", title: "Kindergarten · Grade 1", color: "#58CC02", deep: "#3D8E00",
     items: [
       { id: "k1", kind: "lesson",  title: "First 3 Notes", sub: "C · D · E", state: "done", stars: 3 },
-      { id: "k2", kind: "lesson",  title: "Find Middle C", sub: "Your home base", state: "done", stars: 3 },
+      { id: "k2", kind: "lesson",  title: "Your First Lesson", sub: "From Middle C to a real song", state: "done", stars: 3 },
       { id: "k3", kind: "song",    title: "Twinkle Twinkle", sub: "Trad.", state: "done", stars: 2 },
       { id: "k4", kind: "concept", title: "Loud & Soft", sub: "Dynamics for tiny hands", state: "done", stars: 3 },
     ],

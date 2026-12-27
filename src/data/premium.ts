@@ -18,7 +18,7 @@ export const PREMIUM_WELCOME_GEMS = 250;
  * Every day names something that exists in the app (see data/lessonCatalog.ts).
  */
 export const PREMIUM_PLAN: { day: number; title: string }[] = [
-  { day: 1, title: 'Find Middle C' },
+  { day: 1, title: 'Take your first lesson' },
   { day: 2, title: 'Play your first 3 notes' },
   { day: 3, title: 'Learn Twinkle Twinkle' },
   { day: 4, title: 'Play loud and soft' },

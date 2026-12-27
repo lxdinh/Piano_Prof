@@ -131,6 +131,8 @@ function makeRun(course: GeneratedCourse): Run {
     mascotTalking: jest.fn(),
     mascotAppear: jest.fn(),
     typeText: jest.fn(async () => {}),
+    sayWords: jest.fn(),
+    showPractice: jest.fn(() => ({ at: jest.fn() })),
     typeTextInstant: jest.fn(),
     setPaused: jest.fn(),
     setTypePaused: jest.fn(),
@@ -288,7 +290,7 @@ afterEach(() => {
 function expectCleanCompletion(run: Run, course: GeneratedCourse) {
   const { ui, engine, hw } = run;
   expect(ui.completeScreen).toHaveBeenCalledTimes(1);
-  expect(ui.completeScreen).toHaveBeenCalledWith(50);
+  expect(ui.completeScreen).toHaveBeenCalledWith(50, []);
   expect(engine.xp).toBe(course.xpReward);
 
   const steps = course.lesson.steps.map((_, i) => i);
