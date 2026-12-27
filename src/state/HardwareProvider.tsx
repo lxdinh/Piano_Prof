@@ -61,7 +61,7 @@ export function HardwareProvider({ children }: { children: React.ReactNode }) {
   }, [hw, led.theme]);
   // One owner for "is a board linked". Pairing used to switch this on and
   // nothing ever switched it off, so the green dot outlived a lost connection.
-  const linked = status.state === 'connected';
+  const linked = status.state === 'connected' && status.lights !== false;
   useEffect(() => { setLed({ connected: linked }); }, [linked, setLed]);
 
   // Restore a previous calibration before any frame can be sent — otherwise the
@@ -73,7 +73,8 @@ export function HardwareProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => () => hw.dispose(), [hw]);
 
   const connect = useCallback(async () => {
-    if (hw.mode === 'ble' && LIVE.has(hw.backend.status.state)) return;
+    const now = hw.backend.status;
+    if (hw.mode === 'ble' && LIVE.has(now.state) && now.lights !== false) return;
     if (hw.mode !== 'ble') hw.setMode('ble');
     await hw.connect();
   }, [hw]);

@@ -3,7 +3,7 @@
 // nearby → the scan times out and we show an honest "not found", so the app
 // never claims "Connected" without a real link.
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Animated } from 'react-native';
+import { Animated, Platform, View } from 'react-native';
 import { useAppTheme } from '../theme/AppTheme';
 import { useRouter } from '../nav/Router';
 import { useStage } from '../theme/responsive';
@@ -17,7 +17,10 @@ import { friendlyBleError } from '../ble/friendlyError';
 import { HwStatus } from '../lesson1/hal';
 import { useHardware } from '../state/HardwareProvider';
 
-type Phase = 'scan' | 'connecting' | 'success' | 'recovery' | 'error';
+type Phase = 'scan' | 'connecting' | 'success' | 'keysOnly' | 'recovery' | 'error';
+
+/** In a browser the person picks the strip from the browser's own list. */
+const WEB = Platform.OS === 'web';
 
 function Radar() {
   const { colors } = useAppTheme();
@@ -90,7 +93,9 @@ export default function Pair() {
     mounted.current = true;
     const off = hw.onStatus((s: HwStatus) => {
       if (!mounted.current) return;
-      if (s.state === 'connected') {
+      if (s.state === 'connected' && s.lights === false) {
+        setPhase('keysOnly');
+      } else if (s.state === 'connected') {
         setPhase('success');
         try { hw.ledEffect('celebration', []); } catch { /* ignore */ }
       } else if (s.state === 'recovery') {
@@ -99,10 +104,10 @@ export default function Pair() {
         // routing decision, not an error.
         setPhase('recovery');
       } else if (s.state === 'connecting') {
-        setPhase(/scan/i.test(s.detail) ? 'scan' : 'connecting');
+        setPhase(/scan|choosing/i.test(s.detail) ? 'scan' : 'connecting');
       } else if (s.state === 'error' || s.state === 'disconnected') {
         setPhase('error');
-        setErrMsg(friendlyBleError(s.detail));
+        setErrMsg(friendlyBleError(s.detail, WEB));
       }
     });
     connect().catch(() => { /* status listener shows the error */ });
@@ -142,6 +147,20 @@ export default function Pair() {
     );
   }
 
+  if (phase === 'keysOnly') {
+    return (
+      <Moment
+        header={header} title="Your piano is connected"
+        art={<Maestro mood="cheer" size={art} bg={colors.selGreen} ring={5} ringColor={colors.green} float />}
+        body="Maestro can hear your keys. There is no light strip yet, so follow the lights on the screen."
+        actions={<>
+          <PPButton label="Start playing" size="md" variant="green" onPress={() => go('home')} />
+          <PPButton label="Add the light strip" size="md" variant="ghost" onPress={retry} />
+        </>}
+      />
+    );
+  }
+
   if (phase === 'recovery') {
     return (
       <Moment
@@ -170,11 +189,14 @@ export default function Pair() {
     );
   }
 
+  const near = WEB ? 'computer' : 'phone';
   return (
     <Moment
       header={header} art={<Radar />}
-      title={phase === 'connecting' ? 'Connecting…' : 'Looking for your light strip…'}
-      body={phase === 'connecting' ? 'Found it. Keep your phone close.' : 'Make sure it has power and is within a few steps of your phone.'}
+      title={phase === 'connecting' ? 'Connecting…' : WEB ? 'Pick your light strip' : 'Looking for your light strip…'}
+      body={phase === 'connecting' ? `Found it. Keep your ${near} close.`
+        : WEB ? 'Your browser is showing a list. Choose the name that starts with Piano-Prof, then press Pair.'
+          : 'Make sure it has power and is within a few steps of your phone.'}
     />
   );
 }
