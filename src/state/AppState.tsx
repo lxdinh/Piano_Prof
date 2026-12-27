@@ -8,7 +8,7 @@ import React, {
 import { AppState as RNAppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Profile, PROFILES_SEED } from '../data/content';
-import { applyCompletion, applyHeartRefill } from '../data/progress';
+import { applyCompletion, applyDayRollover, applyHeartRefill, liveStreak } from '../data/progress';
 import { applyClaim } from '../data/quests';
 import { applyPurchase, canBuy, ShopItem } from '../data/shop';
 import { applyChestOpen, canOpenChest, chestTier } from '../data/chest';
@@ -34,6 +34,8 @@ export interface AppState {
   profiles: Profile[];
   activeId: string | null;
   activeProfile: Profile | null;
+  /** The active profile's streak as it stands today (0 once it has lapsed). */
+  streak: number;
   setActive: (id: string) => void;
   addProfile: (p: Omit<Profile, 'id'>) => string;
   updateProfile: (id: string, patch: Partial<Profile>) => void;
@@ -64,6 +66,10 @@ export interface AppState {
   setMuted: (v: boolean) => void;
   ambient: boolean;
   setAmbient: (v: boolean) => void;
+  /** Maestro reads lessons aloud. Separate from `muted`: with a real piano the
+   *  app's own notes are the part to switch off, not the teacher. */
+  voice: boolean;
+  setVoice: (v: boolean) => void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -77,6 +83,11 @@ interface Persisted {
   /** Legacy. Written by builds where Premium was a self-granted local flag;
    *  still parsed so old payloads don't break, never read for access. */
   premium?: boolean;
+  /** Device settings. Absent in saves written before these were remembered. */
+  settings?: {
+    muted?: boolean; ambient?: boolean; voice?: boolean;
+    ledBrightness?: number; ledTheme?: string;
+  };
 }
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
@@ -94,6 +105,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [led, setLedState] = useState<LedState>({ connected: false, brightness: 80, theme: 'rainbow', calibrated: false });
   const [muted, setMuted] = useState(false);
   const [ambient, setAmbient] = useState(true);
+  const [voice, setVoice] = useState(true);
   const hydrated = useRef(false);
 
   // hydrate
@@ -108,9 +120,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             // Trusted clock + tamper guard: hearts accrue only over real time.
             const now = trustedTime.now();
             const sus = trustedTime.isSuspicious();
-            setProfiles(p.profiles.map((pr) => applyHeartRefill(pr, now, sus)));
+            const today = trustedTime.todayKey();
+            setProfiles(p.profiles.map((pr) => applyDayRollover(applyHeartRefill(pr, now, sus), today, sus)));
           }
           if (p.activeId) setActiveId(p.activeId);
+          // Sound and light choices used to reset to their defaults on every
+          // launch, so a muted app came back playing music.
+          const st = p.settings;
+          if (st) {
+            if (typeof st.muted === 'boolean') setMuted(st.muted);
+            if (typeof st.ambient === 'boolean') setAmbient(st.ambient);
+            if (typeof st.voice === 'boolean') setVoice(st.voice);
+            setLedState((cur) => ({
+              ...cur,
+              brightness: st.ledBrightness ?? cur.brightness,
+              theme: st.ledTheme ?? cur.theme,
+            }));
+          }
           // A persisted `premium` from an older build is intentionally NOT
           // restored — it was device-local and self-granted. The store is the
           // only thing that decides paid access now.
@@ -127,9 +153,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // persist
   useEffect(() => {
     if (!hydrated.current) return;
-    const data: Persisted = { profiles, activeId };
+    const data: Persisted = {
+      profiles, activeId,
+      settings: { muted, ambient, voice, ledBrightness: led.brightness, ledTheme: led.theme },
+    };
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
-  }, [profiles, activeId]);
+  }, [profiles, activeId, muted, ambient, voice, led.brightness, led.theme]);
 
   const activeProfile = useMemo(
     () => profiles.find((p) => p.id === activeId) ?? null,
@@ -144,6 +173,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [profiles, assigned, seats],
   );
   const premium = activeId != null && seatHolders.includes(activeId);
+
+  const streak = activeProfile ? liveStreak(activeProfile, premium) : 0;
 
   const setActive = useCallback((id: string) => setActiveId(id), []);
 
@@ -242,9 +273,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const tick = () => {
       const now = trustedTime.now();
       const sus = trustedTime.isSuspicious();
+      const today = trustedTime.todayKey();
       setProfiles((ps) => {
-        const next = ps.map((p) => applyHeartRefill(p, now, sus));
-        // applyHeartRefill returns the SAME object when nothing is owed, so this
+        const next = ps.map((p) => applyDayRollover(applyHeartRefill(p, now, sus), today, sus));
+        // Both return the SAME object when nothing is owed, so this
         // keeps the timer from re-rendering the whole tree every minute.
         return next.some((p, i) => p !== ps[i]) ? next : ps;
       });
@@ -255,12 +287,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AppState>(() => ({
-    ready, profiles, activeId, activeProfile,
+    ready, profiles, activeId, activeProfile, streak,
     setActive, addProfile, updateProfile, removeProfile, updateActive, importAll,
     completeItem, claimQuest, openChest, buyShopItem, loseHeart, refillHearts,
     premium, seatHolders, led, setLed, muted, setMuted, ambient, setAmbient,
-  }), [ready, profiles, activeId, activeProfile, setActive, addProfile, updateProfile,
-    removeProfile, updateActive, importAll, completeItem, claimQuest, openChest, buyShopItem, loseHeart, refillHearts, premium, seatHolders, led, setLed, muted, ambient]);
+    voice, setVoice,
+  }), [ready, profiles, activeId, activeProfile, streak, setActive, addProfile, updateProfile,
+    removeProfile, updateActive, importAll, completeItem, claimQuest, openChest, buyShopItem, loseHeart, refillHearts, premium, seatHolders, led, setLed, muted, ambient, voice]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -14,18 +14,21 @@ import { View, ScrollView, Pressable, ViewStyle, StyleProp } from 'react-native'
 
 import { useAppTheme } from '../theme/AppTheme';
 import { useStage } from '../theme/responsive';
+import Icon from './Icon';
 
 /** Breathing room between the card and the screen edge, in canvas units. */
 const MARGIN = 20;
 
 export default function PopupCard({
-  children, width = 520, onDismiss, contentStyle,
+  children, width = 520, onDismiss, closeLabel, contentStyle,
 }: {
   children: React.ReactNode;
   /** Preferred card width; always shrinks to fit the stage. */
   width?: number;
   /** Tapping the dimmed backdrop closes the popup. Omit to make it modal. */
   onDismiss?: () => void;
+  /** Show an X in the corner, read out as this label. Needs `onDismiss`. */
+  closeLabel?: string;
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useAppTheme();
@@ -74,9 +77,15 @@ export default function PopupCard({
             // Clip the scrolling content to the rounded corners — without this
             // the content squares them off again at top and bottom.
             overflow: 'hidden',
+            // The outer layer's maxHeight does not reach in here on its own: left
+            // to itself this view grows to its full content height, spills out of
+            // the card, and the ScrollView never has anything to scroll. That is
+            // what put the Start button below the edge of a phone screen.
+            flexShrink: 1,
           }}
         >
           <ScrollView
+            style={{ flexGrow: 0, flexShrink: 1 }}
             bounces={false}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[
@@ -87,6 +96,17 @@ export default function PopupCard({
           >
             {children}
           </ScrollView>
+          {closeLabel && onDismiss ? (
+            <Pressable
+              onPress={onDismiss} accessibilityRole="button" accessibilityLabel={closeLabel} hitSlop={8}
+              style={{
+                position: 'absolute', top: 10, right: 10, width: 40, height: 40, borderRadius: 20,
+                alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2,
+              }}
+            >
+              <Icon name="close" size={20} color={colors.inkSoft} />
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </View>

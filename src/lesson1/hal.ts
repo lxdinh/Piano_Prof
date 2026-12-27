@@ -126,14 +126,19 @@ export class LedModel {
   flashes = new Map<number, number>();
   pulses = new Set<number>();
   fx: { type: string; until: number } | null = null;
-  private master = 1; // global brightness 0..1 (LED settings)
+  private master = 1; // strip brightness 0..1 (LED settings)
+  private palette: RGB3[] = []; // celebration colours (LED settings)
   private subs: ((snap: LedSnapshot) => void)[] = [];
   private frameSubs: ((rgb: Map<number, RGB3>) => void)[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   onChange(cb: (snap: LedSnapshot) => void) { this.subs.push(cb); }
   onFrame(cb: (rgb: Map<number, RGB3>) => void) { this.frameSubs.push(cb); }
+  /** Dims the strip only. The on-screen keys stay at full colour: turned down
+   *  to 25% they would look nearly black rather than softly lit. */
   setBrightness(v: number) { this.master = Math.max(0, Math.min(1, v)); this.notify(); }
+  /** Colours for the celebration light show; empty = the full rainbow. */
+  setPalette(colors: RGB3[]) { this.palette = colors; }
 
   private level(l: Lamp, now: number): number {
     const e = now - l.since;
@@ -147,9 +152,16 @@ export class LedModel {
       const css: LedSnapshot = new Map();
       rgb.forEach((c, m) => css.set(m, `rgb(${c[0]},${c[1]},${c[2]})`));
       this.subs.forEach((cb) => cb(css));
-      this.frameSubs.forEach((cb) => cb(rgb));
+      const frame = this.master === 1 ? rgb : this.dim(rgb);
+      this.frameSubs.forEach((cb) => cb(frame));
       if (this.animating()) this.notify();
     }, 40);
+  }
+  private dim(rgb: Map<number, RGB3>): Map<number, RGB3> {
+    const out = new Map<number, RGB3>();
+    const k = this.master;
+    rgb.forEach((c, m) => out.set(m, [Math.round(c[0] * k), Math.round(c[1] * k), Math.round(c[2] * k)]));
+    return out;
   }
   private animating(): boolean {
     const now = Date.now();
@@ -197,15 +209,20 @@ export class LedModel {
     }
     this.notify();
   }
-  /** Numeric enveloped frame (drives BLE). */
+  /** Numeric enveloped frame at full strength (the strip gets it dimmed). */
   snapshotRgb(): Map<number, RGB3> {
     const out = new Map<number, RGB3>();
     const now = Date.now();
     if (this.fx && now < this.fx.until) {
       for (let m = LED_LOW_MIDI; m <= LED_HIGH_MIDI; m++) {
+        if (this.palette.length) {
+          const n = this.palette.length;
+          const step = Math.floor(m - now / 130);
+          out.set(m, this.palette[((step % n) + n) % n]);
+          continue;
+        }
         const hue = ((((m - 36) * 7) - now / 3.5) % 360 + 360) % 360;
-        const [r, g, b] = hslToRgb(hue, 0.95, 0.55);
-        out.set(m, [Math.round(r * this.master), Math.round(g * this.master), Math.round(b * this.master)]);
+        out.set(m, hslToRgb(hue, 0.95, 0.55));
       }
       return out;
     }
@@ -213,8 +230,7 @@ export class LedModel {
       let lv = this.level(l, now);
       if (lv <= 0 && l.goal === 0) { this.lamps.delete(m); return; }
       if (this.pulses.has(m)) lv *= 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(now / 150));
-      const k = lv * this.master;
-      out.set(m, [Math.round(l.rgb[0] * k), Math.round(l.rgb[1] * k), Math.round(l.rgb[2] * k)]);
+      out.set(m, [Math.round(l.rgb[0] * lv), Math.round(l.rgb[1] * lv), Math.round(l.rgb[2] * lv)]);
     });
     this.flashes.forEach((until, m) => {
       if (now < until) out.set(m, [255, 64, 64]);
@@ -289,6 +305,7 @@ export abstract class PianoBackend {
   ledClear() { this.leds.clear(); }
   ledEffect(effect: string, notes: string[]) { this.leds.effect(effect, notes); }
   setBrightness(v: number) { this.leds.setBrightness(v); }
+  setPalette(colors: [number, number, number][]) { this.leds.setPalette(colors); }
   /** Send one enveloped frame (midi → rgb) to the board. Sim backend: no-op. */
   protected txFrame(_frame: Map<number, [number, number, number]>) {}
   /**
@@ -316,7 +333,18 @@ export class SimulatorPiano extends PianoBackend {
     this.held.set(midi, { downAt: Date.now(), timer: setTimeout(() => this.release(midi), SIM_CLICK_SUSTAIN_MS) });
   }
   keyDown(midi: number) {
-    if (midi < KEY_LOW_MIDI || midi > KEY_HIGH_MIDI || this.held.has(midi)) return;
+    if (midi < KEY_LOW_MIDI || midi > KEY_HIGH_MIDI) return;
+    const rec = this.held.get(midi);
+    if (rec) {
+      // No timer = a finger is still down: a duplicate event, not a new press.
+      if (!rec.timer) return;
+      // Otherwise the finger already lifted and the note is only ringing out.
+      // Pressing again is a real second press. Ignoring it meant "play C three
+      // times" silently dropped every tap less than a second after the last.
+      clearTimeout(rec.timer);
+      this.held.delete(midi);
+      this.emitOff(midi);
+    }
     this.emitOn(midi, 100);
     this.held.set(midi, { downAt: Date.now(), timer: null });
   }
@@ -531,9 +559,14 @@ export class HwFacade {
   private pedalCbs: PedalCb[] = [];
   private statusCbs: ((s: HwStatus) => void)[] = [];
   private ledCbs: ((snap: LedSnapshot) => void)[] = [];
+  private brightness = 1;
+  private palette: [number, number, number][] = [];
 
   constructor() { this.wire(); }
   private wire() {
+    // A new backend starts with default lights; carry the learner's choices over.
+    this.backend.setBrightness(this.brightness);
+    this.backend.setPalette(this.palette);
     this.backend.onNoteOn((n, v, t) => this.on.forEach((cb) => cb(n, v, t)));
     this.backend.onNoteOff((n, rv, t, d) => this.off.forEach((cb) => cb(n, rv, t, d)));
     this.backend.onPedal((down) => this.pedalCbs.forEach((cb) => cb(down)));
@@ -567,7 +600,8 @@ export class HwFacade {
   ledOffMany(ns: string[]) { this.backend.ledOffMany(ns); }
   ledClear() { this.backend.ledClear(); }
   ledEffect(e: string, ns: string[]) { this.backend.ledEffect(e, ns); }
-  setBrightness(v: number) { this.backend.setBrightness(v); }
+  setBrightness(v: number) { this.brightness = v; this.backend.setBrightness(v); }
+  setPalette(colors: [number, number, number][]) { this.palette = colors; this.backend.setPalette(colors); }
   /** Light one physical LED by index (calibration only); null clears. */
   calibrateLight(i: number | null) { return this.backend.calibrateLight(i); }
   /** LEDs the connected board drives, or null on the simulator / before status. */

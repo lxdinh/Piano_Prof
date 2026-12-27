@@ -18,6 +18,8 @@ import { Device } from 'react-native-ble-plx';
 
 import { HwFacade, HwStatus } from '../lesson1/hal';
 import { loadAnchors } from '../ble/calibration';
+import { hexToRgb, ledThemeById } from '../theme/ledThemes';
+import { useApp } from './AppState';
 
 export interface HardwareAPI {
   /** The shared facade — subscribe with `hw.onNoteOn(…)` etc. and keep the
@@ -48,6 +50,19 @@ export function HardwareProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<HwStatus>(hw.backend.status);
 
   useEffect(() => hw.onStatus(setStatus), [hw]);
+
+  // The learner's light settings were saved but never reached the strip. The
+  // facade remembers them, so a board connected later picks them up too.
+  const { led, setLed } = useApp();
+  useEffect(() => { hw.setBrightness(led.brightness / 100); }, [hw, led.brightness]);
+  useEffect(() => {
+    const theme = ledThemeById(led.theme);
+    hw.setPalette(theme.id === 'rainbow' ? [] : theme.colors.map(hexToRgb));
+  }, [hw, led.theme]);
+  // One owner for "is a board linked". Pairing used to switch this on and
+  // nothing ever switched it off, so the green dot outlived a lost connection.
+  const linked = status.state === 'connected';
+  useEffect(() => { setLed({ connected: linked }); }, [linked, setLed]);
 
   // Restore a previous calibration before any frame can be sent — otherwise the
   // first lesson after a restart lights the wrong keys until the learner

@@ -3,6 +3,7 @@
 // applies lesson-completion rewards (XP, gems, streak, daily goal).
 
 import { SHELVES, Shelf, ShelfItem, ItemState, Profile } from './content';
+import { hasLesson } from './lessonCatalog';
 import { todayKey, dayKey, isYesterday, nowMs } from '../services/dateKey';
 import { GlyphName } from '../ui/GlyphIcon';
 
@@ -17,9 +18,12 @@ export interface DerivedItem extends ShelfItem {
 }
 export interface DerivedShelf extends Shelf { items: DerivedItem[]; }
 
-/** Flattened teachable order (skips permanent "soon" teasers). */
+/** A card can be opened only if there is a lesson behind it. */
+const isReady = (i: ShelfItem) => i.state !== 'soon' && hasLesson(i.id);
+
+/** Flattened teachable order (skips cards whose lesson is not written yet). */
 export function itemOrder(): ShelfItem[] {
-  return SHELVES.flatMap((s) => s.items).filter((i) => i.state !== 'soon');
+  return SHELVES.flatMap((s) => s.items).filter(isReady);
 }
 
 /**
@@ -32,7 +36,7 @@ export function deriveShelves(progress: ProgressMap): DerivedShelf[] {
   const order = itemOrder();
   const activeIdx = order.findIndex((i) => !(i.id in progress));
   const stateOf = (item: ShelfItem): ItemState => {
-    if (item.state === 'soon') return 'soon';
+    if (!isReady(item)) return 'soon';
     if (item.id in progress) return 'done';
     const idx = order.findIndex((o) => o.id === item.id);
     return idx === activeIdx ? 'active' : 'locked';
@@ -54,14 +58,17 @@ export function activeItem(progress: ProgressMap): ShelfItem | null {
 
 /** Shelf containing the active item (for hero color/level). */
 export function activeShelf(progress: ProgressMap): Shelf {
-  const item = activeItem(progress);
+  const order = itemOrder();
+  // With everything finished, stay on the last shelf rather than jumping back
+  // to Kindergarten.
+  const item = activeItem(progress) ?? order[order.length - 1];
   return SHELVES.find((s) => s.items.some((i) => i.id === item?.id)) ?? SHELVES[0];
 }
 
 /** % of the active shelf completed (drives the hero progress bar). */
 export function shelfProgressPct(progress: ProgressMap): number {
   const shelf = activeShelf(progress);
-  const items = shelf.items.filter((i) => i.state !== 'soon');
+  const items = shelf.items.filter(isReady);
   if (!items.length) return 0;
   const done = items.filter((i) => i.id in progress).length;
   return Math.round((done / items.length) * 100);
@@ -166,12 +173,11 @@ export interface Achievement { id: string; glyph: GlyphName; name: string; done:
 export function deriveAchievements(p: Profile): Achievement[] {
   const prog = p.progress ?? {};
   const doneIds = new Set(Object.keys(prog));
-  const allItems = SHELVES.flatMap((s) => s.items);
-  const doneSongs = allItems.filter((i) => i.kind === 'song' && doneIds.has(i.id)).length;
+  const doneSongs = songsLearned(p);
   const perfectCount = Object.values(prog).filter((s) => s >= 3).length;
-  // a level is "graduated" when all its non-soon items are done
+  // a level is "graduated" when every lesson it has is done
   const graduated = SHELVES.some((s) => {
-    const items = s.items.filter((i) => i.state !== 'soon');
+    const items = s.items.filter(isReady);
     return items.length > 0 && items.every((i) => doneIds.has(i.id));
   });
   return [
@@ -184,10 +190,41 @@ export function deriveAchievements(p: Profile): Achievement[] {
   ];
 }
 
-/** Count of distinct songs the profile has completed. */
+/** Count of distinct songs the profile has completed: cards on the Learn tab
+ *  plus courses made from imported sheet music (saved as `course-<song>`). */
 export function songsLearned(p: Profile): number {
-  const doneIds = new Set(Object.keys(p.progress ?? {}));
-  return SHELVES.flatMap((s) => s.items).filter((i) => i.kind === 'song' && doneIds.has(i.id)).length;
+  const songs = new Set(SHELVES.flatMap((s) => s.items).filter((i) => i.kind === 'song').map((i) => i.id));
+  return Object.keys(p.progress ?? {}).filter((id) => songs.has(id) || id.startsWith('course-')).length;
+}
+
+/**
+ * Start a fresh day: empty the daily buckets once the calendar has moved on.
+ *
+ * They used to be cleared only by the NEXT finished lesson. Until then the app
+ * showed yesterday's XP as today's — and because the quests read the same
+ * buckets, yesterday's quests could be collected all over again every morning
+ * without playing a note.
+ *
+ * Returns the same object when there is nothing to do, so a timer can call it
+ * freely. A suspicious clock changes nothing: jumping forward must not reset
+ * the quests either.
+ */
+export function applyDayRollover(p: Profile, today = todayKey(), suspicious = false): Profile {
+  if (suspicious || !p.lastActiveDate || p.lastActiveDate === today) return p;
+  if (!p.todayXp && !p.todayLessons && !p.todayPerfect) return p;
+  return { ...p, todayXp: 0, todayLessons: 0, todayPerfect: false };
+}
+
+/**
+ * The streak to SHOW. The stored number is only settled when the next lesson
+ * ends, so someone who stopped for a month still saw their old streak. It reads
+ * zero once it can no longer be saved by a freeze or Premium's monthly repair.
+ */
+export function liveStreak(p: Profile, premium = false, today = todayKey()): number {
+  if (!p.lastActiveDate || p.lastActiveDate >= today || isYesterday(p.lastActiveDate, today)) return p.streak;
+  if ((p.streakFreezes ?? 0) > 0) return p.streak;
+  if (premium && p.lastRepairMonth !== today.slice(0, 7)) return p.streak;
+  return 0;
 }
 
 /**

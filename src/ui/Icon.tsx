@@ -8,7 +8,8 @@ export type IconName =
   | 'piano' | 'user' | 'star' | 'starline' | 'flame' | 'bolt' | 'gem' | 'heart'
   | 'mic' | 'bell' | 'moon' | 'shield' | 'sound' | 'mute' | 'crown' | 'sparkle'
   | 'wifi' | 'arrowRight' | 'refresh' | 'target' | 'music' | 'book'
-  | 'headphones' | 'grad' | 'gridShelf' | 'camera' | 'image' | 'swap' | 'pencil';
+  | 'headphones' | 'grad' | 'gridShelf' | 'camera' | 'image' | 'swap' | 'pencil'
+  | 'skip' | 'share' | 'trash' | 'stop' | 'google' | 'apple';
 
 interface Props { name: IconName; size?: number; color?: string; }
 
@@ -26,7 +27,7 @@ export default function Icon({ name, size = 24, color = '#2D2A26' }: Props) {
       case 'lock': return <G {...s}><Rect x="5" y="11" width="14" height="9" rx="2" /><Path d="M8 11V8a4 4 0 0 1 8 0v3" /></G>;
       case 'play': return <Path d="M7 5l12 7-12 7z" {...f} />;
       case 'pause': return <G {...f}><Rect x="6" y="5" width="4" height="14" rx="1.2" /><Rect x="14" y="5" width="4" height="14" rx="1.2" /></G>;
-      case 'gear': return <G {...s}><Circle cx="12" cy="12" r="3.2" /><Path d="M12 3v2.5M12 18.5V21M21 12h-2.5M5.5 12H3M18 6l-1.8 1.8M7.8 16.2 6 18M18 18l-1.8-1.8M7.8 7.8 6 6" /></G>;
+      case 'gear': return <G {...s} strokeWidth={2.1}><Circle cx="12" cy="12" r="2.8" /><Path d="M10.24 5.64 L10.52 2.82 L13.48 2.82 L13.76 5.64 L15.25 6.26 L17.44 4.46 L19.54 6.56 L17.74 8.75 L18.36 10.24 L21.18 10.52 L21.18 13.48 L18.36 13.76 L17.74 15.25 L19.54 17.44 L17.44 19.54 L15.25 17.74 L13.76 18.36 L13.48 21.18 L10.52 21.18 L10.24 18.36 L8.75 17.74 L6.56 19.54 L4.46 17.44 L6.26 15.25 L5.64 13.76 L2.82 13.48 L2.82 10.52 L5.64 10.24 L6.26 8.75 L4.46 6.56 L6.56 4.46 L8.75 6.26 Z" /></G>;
       case 'bluetooth': return <Path d="M7 7l10 10-5 4V3l5 4L7 17" {...s} />;
       case 'gridShelf': return <G {...s}><Rect x="3" y="4" width="7" height="7" rx="1.6" /><Rect x="14" y="4" width="7" height="7" rx="1.6" /><Rect x="3" y="14" width="7" height="7" rx="1.6" /><Rect x="14" y="14" width="7" height="7" rx="1.6" /></G>;
       case 'home': return <Path d="M4 11l8-7 8 7M6 10v9h12v-9" {...s} />;
@@ -59,6 +60,13 @@ export default function Icon({ name, size = 24, color = '#2D2A26' }: Props) {
       case 'image': return <G {...s}><Rect x="3" y="4" width="18" height="16" rx="2.4" /><Circle cx="8.5" cy="9.5" r="1.6" /><Path d="M21 16l-5-5L5 20" /></G>;
       case 'swap': return <Path d="M7 7h11l-3-3M17 17H6l3 3" {...s} />;
       case 'pencil': return <Path d="M4 20l4-1 11-11-3-3L5 16l-1 4z" {...s} />;
+      case 'skip': return <G><Path d="M5 5l10 7-10 7z" {...f} /><Line x1="18.5" y1="5.5" x2="18.5" y2="18.5" {...s} /></G>;
+      case 'stop': return <Rect x="6" y="6" width="12" height="12" rx="2" {...f} />;
+      case 'share': return <G {...s}><Path d="M12 15V4M8 7.5L12 3.5l4 4M7 11H5.5v9h13v-9H17" /></G>;
+      case 'trash': return <G {...s}><Path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5" /></G>;
+      // Brand marks for the sign-in buttons (one colour, so they follow the button).
+      case 'google': return <Path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" {...f} />;
+      case 'apple': return <Path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" {...f} />;
       default: return null;
     }
   })();

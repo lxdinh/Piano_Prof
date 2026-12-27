@@ -79,6 +79,9 @@ export default function PPButton({
         onPressIn={() => !disabled && to(1)}
         onPressOut={() => to(0)}
         disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: !!disabled }}
         style={{
           borderRadius: sz.radius,
           backgroundColor: isGhost ? 'transparent' : pal[2],

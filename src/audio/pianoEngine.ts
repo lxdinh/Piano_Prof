@@ -88,8 +88,9 @@ export async function playMidi(midi: number, volume = 0.9): Promise<void> {
   const sound = await getSound(midi);
   if (!sound) return;
   try {
-    await sound.setVolumeAsync(volume);
-    await sound.replayAsync();
+    // One trip to the native player, not two: setting the volume first and then
+    // replaying made every note wait for an extra round trip before it sounded.
+    await sound.replayAsync({ volume });
   } catch {
     // a sound mid-unload can throw; ignore
   }

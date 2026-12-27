@@ -17,6 +17,7 @@ import { HardwareProvider } from './src/state/HardwareProvider';
 import { AccountProvider } from './src/account/AccountProvider';
 import { RouterProvider } from './src/nav/Router';
 import { registry } from './src/nav/registry';
+import SoundSettings from './src/audio/SoundSettings';
 import { initTelemetry, wrapRoot } from './src/telemetry/sentry';
 import * as pianoEngine from './src/audio/pianoEngine';
 import * as trustedTime from './src/services/trustedTime';
@@ -29,6 +30,7 @@ function Root() {
     <>
       {/* Immersive game: no OS status bar. */}
       <StatusBar hidden />
+      <SoundSettings />
       <RouterProvider screens={registry} initial="splash" />
     </>
   );

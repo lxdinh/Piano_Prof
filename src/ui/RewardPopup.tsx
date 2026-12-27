@@ -7,13 +7,15 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, Animated, Easing } from 'react-native';
 import { Fonts } from '../theme/tokens';
+import Icon, { IconName } from './Icon';
+import { useReducedMotion } from './useReducedMotion';
 
 export type RewardKind = 'gems' | 'hearts' | 'xp';
 
-const FACE: Record<RewardKind, { emoji: string; tint: string; deep: string }> = {
-  gems:   { emoji: '💎', tint: '#5BB8E3', deep: '#2E84AD' },
-  hearts: { emoji: '❤️', tint: '#FF6B81', deep: '#C4304A' },
-  xp:     { emoji: '⚡', tint: '#F5B800', deep: '#C28A00' },
+const FACE: Record<RewardKind, { icon: IconName; tint: string; deep: string; ink: string }> = {
+  gems:   { icon: 'gem',   tint: '#2E84AD', deep: '#1E6E99', ink: '#ffffff' },
+  hearts: { icon: 'heart', tint: '#C4304A', deep: '#96203A', ink: '#ffffff' },
+  xp:     { icon: 'bolt',  tint: '#F5B800', deep: '#C28A00', ink: '#5a3d00' },
 };
 
 export interface Reward { id: number; kind: RewardKind; amount: number; }
@@ -22,6 +24,7 @@ export interface Reward { id: number; kind: RewardKind; amount: number; }
 function Pill({ reward, onDone }: { reward: Reward; onDone: (id: number) => void }) {
   const anim = useRef(new Animated.Value(0)).current;
   const face = FACE[reward.kind];
+  const still = useReducedMotion();
 
   useEffect(() => {
     Animated.sequence([
@@ -41,20 +44,21 @@ function Pill({ reward, onDone }: { reward: Reward; onDone: (id: number) => void
         backgroundColor: face.tint, borderBottomWidth: 3, borderBottomColor: face.deep,
         opacity: anim.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 1, 0] }),
         transform: [
-          { scale: anim.interpolate({ inputRange: [0, 1, 2], outputRange: [0.5, 1, 1] }) },
-          { translateY: anim.interpolate({ inputRange: [0, 1, 2], outputRange: [10, 0, -36] }) },
+          { scale: anim.interpolate({ inputRange: [0, 1, 2], outputRange: [still ? 1 : 0.5, 1, 1] }) },
+          { translateY: anim.interpolate({ inputRange: [0, 1, 2], outputRange: still ? [0, 0, 0] : [10, 0, -36] }) },
         ],
       }}
     >
-      <Text style={{ fontSize: 20 }}>{face.emoji}</Text>
-      <Text style={{ fontFamily: Fonts.family.display, fontSize: 20, color: '#fff' }}>
+      <Icon name={face.icon} size={20} color={face.ink} />
+      <Text style={{ fontFamily: Fonts.family.display, fontSize: 20, color: face.ink }}>
         +{reward.amount}
       </Text>
     </Animated.View>
   );
 }
 
-/** Stack of active reward pills, centred near the top of the canvas. */
+/** Stack of active reward pills, along the top edge so they never cover the
+ *  penguin's face or the headline on the screen underneath. */
 export default function RewardPopup({ rewards, onDone }: {
   rewards: Reward[]; onDone: (id: number) => void;
 }) {
@@ -63,7 +67,7 @@ export default function RewardPopup({ rewards, onDone }: {
     <View
       pointerEvents="none"
       style={{
-        position: 'absolute', top: 54, left: 0, right: 0,
+        position: 'absolute', top: 12, left: 0, right: 0,
         alignItems: 'center', gap: 8,
       }}
     >

@@ -133,8 +133,8 @@ export const SHELVES: Shelf[] = [
   {
     levelId: 'kg', title: 'Kindergarten · Grade 1', color: '#58CC02', deep: '#3D8E00',
     items: [
-      { id: 'k1', kind: 'lesson',  title: 'First 3 Notes', sub: 'C · D · E', state: 'done', stars: 3 },
       { id: 'k2', kind: 'lesson',  title: 'Find Middle C', sub: 'Your home base', state: 'done', stars: 3 },
+      { id: 'k1', kind: 'lesson',  title: 'First 3 Notes', sub: 'C · D · E', state: 'done', stars: 3 },
       { id: 'k3', kind: 'song',    title: 'Twinkle Twinkle', sub: 'Trad.', state: 'done', stars: 2 },
       { id: 'k4', kind: 'concept', title: 'Loud & Soft', sub: 'Dynamics for tiny hands', state: 'done', stars: 3 },
     ],
@@ -207,7 +207,8 @@ export interface Song {
 }
 
 export const SONGS: { featured: Song; trending: Song[]; learn: Song[] } = {
-  featured: { id: 's0', title: 'A Thousand Years', artist: 'Christina Perri', hue: 280, level: 'Elementary', premium: false },
+  // The big card has to be a song the app can really play (see lessonCatalog).
+  featured: { id: 's7', title: 'Ode to Joy', artist: 'Beethoven', hue: 150, level: 'Kindergarten' },
   trending: [
     { id: 's1', title: 'Perfect', artist: 'Ed Sheeran', hue: 12, level: 'Elementary' },
     { id: 's2', title: 'Clocks', artist: 'Coldplay', hue: 200, level: 'High School', premium: true },
@@ -218,6 +219,7 @@ export const SONGS: { featured: Song; trending: Song[]; learn: Song[] } = {
   learn: [
     { id: 's6', title: 'Twinkle Twinkle', artist: 'Trad.', hue: 90, level: 'Kindergarten' },
     { id: 's7', title: 'Ode to Joy', artist: 'Beethoven', hue: 150, level: 'Kindergarten' },
+    { id: 's0', title: 'A Thousand Years', artist: 'Christina Perri', hue: 280, level: 'Elementary' },
     { id: 's8', title: 'Let It Be', artist: 'The Beatles', hue: 30, level: 'Elementary' },
     { id: 's9', title: 'Million Reasons', artist: 'Lady Gaga', hue: 340, level: 'Elementary' },
     { id: 's10', title: 'Fix You', artist: 'Coldplay', hue: 190, level: 'Middle School', premium: true },
@@ -269,35 +271,6 @@ export const PLANS: Plan[] = [
   { id: 'duo', name: 'Duo', profiles: 2, icon: '👥', monthly: 20.83, blurb: '2 premium profiles' },
   { id: 'family', name: 'Family', profiles: 5, icon: '👨‍👩‍👧‍👦', monthly: 26.24, blurb: 'Up to 5 profiles', best: true },
 ];
-
-// ── Lesson script (teach / quiz steps; MIDI note numbers → color) ──
-export interface LessonStep {
-  type: 'teach' | 'quiz';
-  text: string;
-  say?: string;
-  prompt?: string;
-  notes?: Record<number, string>;
-  lit?: Record<number, string>;
-  labels?: Record<number, string>;
-  target?: number[];
-  seq?: boolean;
-}
-
-export interface Lesson { title: string; sub: string; steps: LessonStep[]; }
-
-export const SAMPLE_LESSON: Lesson = {
-  title: 'Pop Chords I',
-  sub: 'Elementary · Grade 3',
-  steps: [
-    { type: 'teach', text: "Let's learn the C major chord. Place your thumb on C.", say: "Let's learn the C major chord.", notes: { 60: '#58CC02' }, labels: { 60: 'C' } },
-    { type: 'quiz', prompt: 'Play C', text: 'Press the glowing C key.', target: [60], lit: { 60: '#58CC02' }, labels: { 60: 'C' } },
-    { type: 'teach', text: 'A C chord is C, E and G played together.', say: 'A C chord is C, E and G together.', notes: { 60: '#58CC02', 64: '#58CC02', 67: '#58CC02' }, labels: { 60: 'C', 64: 'E', 67: 'G' } },
-    { type: 'quiz', prompt: 'Play the C chord', text: 'Press all three glowing keys.', target: [60, 64, 67], lit: { 60: '#58CC02', 64: '#58CC02', 67: '#58CC02' } },
-    { type: 'teach', text: 'Now G major: G, B and D. Slide your hand up.', say: 'Now the G major chord.', notes: { 67: '#5BB8E3', 71: '#5BB8E3', 74: '#5BB8E3' }, labels: { 67: 'G', 71: 'B', 74: 'D' } },
-    { type: 'quiz', prompt: 'Play the G chord', text: 'Press the glowing keys.', target: [67, 71, 74], lit: { 67: '#5BB8E3', 71: '#5BB8E3', 74: '#5BB8E3' } },
-    { type: 'quiz', prompt: 'Switch: C then G', text: 'Play C chord, then G chord.', target: [60, 64, 67, 67, 71, 74], seq: true, lit: { 60: '#58CC02', 64: '#58CC02', 67: '#5BB8E3', 71: '#5BB8E3', 74: '#5BB8E3' } },
-  ],
-};
 
 // abstract album art from a hue (used by song covers)
 export function artColors(hue: number): [string, string] {

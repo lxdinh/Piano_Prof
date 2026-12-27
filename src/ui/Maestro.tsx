@@ -2,6 +2,7 @@
 // Static require map over assets/maestro/*.png (Metro bundles static requires).
 import React, { useEffect, useRef } from 'react';
 import { Image, Pressable, Animated, ImageSourcePropType, ViewStyle, StyleProp } from 'react-native';
+import { useReducedMotion } from './useReducedMotion';
 
 const MOODS: Record<string, ImageSourcePropType> = {
   astronaut: require('../../assets/maestro/astronaut.png'),
@@ -49,16 +50,19 @@ interface Props {
   float?: boolean;
   fit?: 'head' | 'body';
   onPress?: () => void;
+  /** What tapping does, for screen readers. Only used with `onPress`. */
+  label?: string;
   style?: StyleProp<ViewStyle>;
 }
 
 export default function Maestro({
   mood = 'cool', size = 96, ring, ringColor = '#F5B800', bg = '#FFFAEC',
-  float, fit = 'body', onPress, style,
+  float, fit = 'body', onPress, label, style,
 }: Props) {
   const y = useRef(new Animated.Value(0)).current;
+  const still = useReducedMotion();
   useEffect(() => {
-    if (!float) return;
+    if (!float || still) { y.setValue(0); return; }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(y, { toValue: -8, duration: 1600, useNativeDriver: true }),
@@ -67,7 +71,7 @@ export default function Maestro({
     );
     loop.start();
     return () => loop.stop();
-  }, [float, y]);
+  }, [float, still, y]);
 
   const inner = (
     <Animated.View
@@ -87,6 +91,6 @@ export default function Maestro({
     </Animated.View>
   );
 
-  if (onPress) return <Pressable onPress={onPress}>{inner}</Pressable>;
+  if (onPress) return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>{inner}</Pressable>;
   return inner;
 }

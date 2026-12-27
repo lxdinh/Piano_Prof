@@ -37,6 +37,16 @@ export interface PPColors {
   error: string;
   errorDeep: string;
   purple: string;
+
+  // Brand hues dark/light enough to be READ as text on this theme's surfaces
+  // (WCAG AA, 4.5:1). The raw brand colours above are for fills: gold text on
+  // cream is only 2.9:1, which is why small gold labels were hard to make out.
+  greenInk: string;
+  goldInk: string;
+  skyInk: string;
+  streakInk: string;
+  errorInk: string;
+  purpleInk: string;
 }
 
 const BRAND = {
@@ -58,8 +68,8 @@ export const LightColors: PPColors = {
   surface: '#FFFFFF',
   surface2: '#F7F1DE',
   ink: '#2D2A26',
-  inkSoft: '#79735F',
-  inkFaint: '#A99F82',
+  inkSoft: '#665F4C',
+  inkFaint: '#776E54',
   line: '#EAE0C4',
   navActive: '#E3F3FB',
   segTrack: '#EFE7CC',
@@ -67,6 +77,12 @@ export const LightColors: PPColors = {
   selGold: '#FFF7E0',
   selGreen: '#F1FCE6',
   selSky: '#EAF6FC',
+  greenInk: '#357A00',
+  goldInk: '#8A6000',
+  skyInk: '#1F6F96',
+  streakInk: '#C2410C',
+  errorInk: '#C81E1E',
+  purpleInk: '#6E43D6',
   ...BRAND,
 };
 
@@ -76,7 +92,7 @@ export const DarkColors: PPColors = {
   surface2: '#20375A',
   ink: '#EAF2FC',
   inkSoft: '#AEC2DE',
-  inkFaint: '#6E88AD',
+  inkFaint: '#8AA3C6',
   line: '#2A4267',
   navActive: '#123C56',
   segTrack: '#182B45',
@@ -84,6 +100,12 @@ export const DarkColors: PPColors = {
   selGold: '#33301B',
   selGreen: '#15331F',
   selSky: '#123247',
+  greenInk: '#7BE22E',
+  goldInk: '#F5C93A',
+  skyInk: '#7CCBEF',
+  streakInk: '#FF9A7A',
+  errorInk: '#FF8C8C',
+  purpleInk: '#B79BFF',
   ...BRAND,
 };
 

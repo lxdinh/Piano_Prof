@@ -11,6 +11,7 @@ import { View, LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/AppTheme';
 import { useStage } from '../theme/responsive';
+import { StageScaleContext } from './StageScale';
 
 // Inside the canvas the frame already fills the usable screen, so screens must
 // see zero insets — otherwise device insets get applied in canvas space and
@@ -79,7 +80,9 @@ export default function Stage({ children }: { children: React.ReactNode }) {
     >
       {s > 0 && (
         <View style={{ width: logicalW, height: logicalH, transform: [{ scale: s }] }}>
-          <SafeAreaInsetsContext.Provider value={ZERO_INSETS}>{children}</SafeAreaInsetsContext.Provider>
+          <SafeAreaInsetsContext.Provider value={ZERO_INSETS}>
+            <StageScaleContext.Provider value={s}>{children}</StageScaleContext.Provider>
+          </SafeAreaInsetsContext.Provider>
         </View>
       )}
     </View>
