@@ -92,6 +92,16 @@ describe('Piano, several fingers', () => {
   });
 });
 
+describe('Piano, note names', () => {
+  it('names a glowing key, and can keep the name back for a quiz', () => {
+    const lit = { 60: '#58CC02' };
+    const shown = render(<Piano low={60} high={71} lit={lit} octaveLabels />);
+    expect(shown.getByText('C')).toBeTruthy();
+    const quiz = render(<Piano low={60} high={71} lit={lit} hideNoteNames />);
+    expect(quiz.queryByText(/^C/)).toBeNull();
+  });
+});
+
 describe('SimulatorPiano', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());

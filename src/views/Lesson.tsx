@@ -297,6 +297,9 @@ export default function Lesson() {
   // stuck on its first question.
   const ready = isSim || status.state === 'connected';
 
+  // "Which note is glowing?" is no question if the key has its name on it.
+  const asking = stage?.kind === 'quiz' && stage.correct === null;
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       {/* ── topbar ── */}
@@ -463,11 +466,11 @@ export default function Lesson() {
       <View style={{ paddingHorizontal: 12, paddingBottom: insets.bottom + 8 }}>
         <Piano
           low={KEY_LOW_MIDI} high={KEY_HIGH_MIDI}
-          lit={ledSnap} downs={downs} octaveLabels
+          lit={ledSnap} downs={downs} octaveLabels={!asking}
           interactive={isSim}
           onPressIn={(m) => sim?.keyDown(m)}
           onPressOut={(m) => sim?.keyUp(m)}
-          height={kbH} hideNoteNames={false}
+          height={kbH} hideNoteNames={asking}
         />
       </View>
 
