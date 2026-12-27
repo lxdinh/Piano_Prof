@@ -16,7 +16,8 @@ import { useT } from '../i18n/useT';
 import { Fonts } from '../theme/tokens';
 import Icon from '../ui/Icon';
 import PPButton from '../ui/PPButton';
-import { IconButton, ScreenHeader } from '../ui/Screen';
+import Maestro from '../ui/Maestro';
+import { IconButton, Moment, ScreenHeader } from '../ui/Screen';
 import { getImportedSong, registerImportedSong, ImportedSong } from '../omr/importedSongs';
 import { parseMusicXmlScore } from '../omr/musicxmlScore';
 import { analyzeSong } from '../omr/analyzeSong';
@@ -91,7 +92,7 @@ type WebState = 'loading' | 'ready' | 'error';
 
 export default function ReviewScore() {
   const { colors } = useAppTheme();
-  const { params, go, back, toast } = useRouter();
+  const { params, go, back, replace, toast } = useRouter();
   const tr = useT();
   const insets = useSafeAreaInsets();
 
@@ -156,15 +157,11 @@ export default function ReviewScore() {
 
   if (!song) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <ScreenHeader />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 }}>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>{tr('review.notFound')}</Text>
-          <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft, textAlign: 'center' }}>
-            {tr('review.notFoundHint')}
-          </Text>
-        </View>
-      </View>
+      <Moment
+        header={<ScreenHeader />} title={tr('review.notFound')} body={tr('review.notFoundHint')}
+        art={<Maestro mood="confused" size={150} bg={colors.surface2} />}
+        actions={<PPButton label="Import sheet music" size="md" variant="green" onPress={() => replace('import')} />}
+      />
     );
   }
 

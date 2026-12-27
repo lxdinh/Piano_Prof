@@ -31,5 +31,5 @@ export function inkOn(hex: string): string {
     const c = v / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#2D2A26' : '#ffffff';
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.228 ? '#2D2A26' : '#ffffff';
 }

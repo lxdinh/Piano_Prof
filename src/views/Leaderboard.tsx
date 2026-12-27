@@ -57,7 +57,7 @@ export default function Leaderboard() {
   const ranks = leaderboard(profiles);
 
   return (
-    <Screen title="Family league" sub="XP earned in the last 7 days">
+    <Screen title="Family league" sub="XP earned in the last 7 days" contentStyle={{ paddingTop: 8, justifyContent: isTablet ? 'center' : 'flex-start' }}>
       <View style={{ flexDirection: 'row', gap: 26, justifyContent: 'center', alignItems: 'flex-start' }}>
         <Maestro mood="trophy" size={isTablet ? 200 : 136} bg={colors.selGold} float />
         <View style={{ flex: 1, maxWidth: 620, gap: 10 }}>

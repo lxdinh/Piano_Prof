@@ -181,7 +181,7 @@ export default function Shell({ active, children, scroll = true, title, sub }: {
                 }}
               >
                 <Icon name="crown" size={15} color="#5a3d00" />
-                <Text style={{ fontFamily: Fonts.family.black, fontSize: 12, color: '#5a3d00' }}>PRO</Text>
+                <Text style={{ fontFamily: Fonts.family.black, fontSize: 12, color: '#5a3d00' }}>Premium</Text>
               </Pressable>
             )}
           </View>

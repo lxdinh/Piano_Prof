@@ -13,7 +13,6 @@
 // shim below is a 16 ms frame stamped from the fake Date.now(), so
 // `advance(600)` is 600 ms of wall time at 60 fps.
 import React from 'react';
-import { Pressable } from 'react-native';
 import { render, fireEvent, act } from '@testing-library/react-native';
 
 import type { LedEntry, LedSnapshot } from '../lesson1/hal';
@@ -167,7 +166,7 @@ describe('SongPlayer — on entry', () => {
   it('shows the title, the key and tempo, the length, and a Play button — and stays silent', () => {
     const r = render(<SongPlayer />);
     expect(r.getByText('Player fixture')).toBeTruthy();
-    expect(r.getByText('C major · 60 BPM')).toBeTruthy();
+    expect(r.getByText('C major, 60 BPM')).toBeTruthy();
     expect(r.getByText('Play')).toBeTruthy();
     expect(r.getByText('0:02')).toBeTruthy(); // total length
     expect(r.getByText('×1')).toBeTruthy();
@@ -185,7 +184,7 @@ describe('SongPlayer — on entry', () => {
     const r = render(<SongPlayer />);
     expect(r.getByText('Song not found')).toBeTruthy();
     expect(r.queryByText('Play')).toBeNull();
-    fireEvent.press(r.UNSAFE_getAllByType(Pressable)[0]); // the back chevron
+    fireEvent.press(r.getByLabelText('Back'));
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 });

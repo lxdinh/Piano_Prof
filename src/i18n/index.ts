@@ -76,10 +76,10 @@ const EXTRA: Record<string, Record<string, string>> = {
   'songs.openFailed': { en: 'Could not open that song.' },
   'songs.removed': { en: 'Removed from My songs' },
   'review.notFound': { en: 'Song not found' },
-  'review.notFoundHint': { en: 'This import is no longer in memory. Go back and import it again.' },
+  'review.notFoundHint': { en: 'It isn’t saved on this device. Import the sheet music again to open it.' },
   'review.saveFailed': { en: 'Could not save this song.' },
   'player.notFound': { en: 'Song not found' },
-  'player.notFoundHint': { en: 'This import is no longer in memory. Open it again from Import or My songs.' },
+  'player.notFoundHint': { en: 'It isn’t saved on this device. Pick another song, or import this one again.' },
   // Phase 2: file import + catalog
   'import.file': { en: 'Import a file' },
   'import.fileSub': { en: 'MusicXML or MIDI from MuseScore, Flat, Noteflight…' },

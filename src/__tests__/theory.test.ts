@@ -64,3 +64,22 @@ describe('circle of fifths', () => {
     expect(cofSigText(COF_KEYS[2])).toBe('2 sharps: F♯ C♯');
   });
 });
+
+describe('all twelve roots', () => {
+  const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const pitch = (n: string) => (((PC[n[0]] + (n.match(/♯/g)?.length ?? 0) - (n.match(/♭/g)?.length ?? 0)) % 12) + 12) % 12;
+
+  it('covers every note once', () => {
+    expect(CHORD_ROOTS.map((r) => r.midi % 12)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    CHORD_ROOTS.forEach((r) => expect(pitch(r.name)).toBe(r.midi % 12));
+  });
+  it('names every note of every chord as the note that sounds', () => {
+    // A spelling that needs more than a double sharp or flat comes out bare,
+    // and so wrong. This is what would catch it.
+    CHORD_ROOTS.forEach((root) => CHORD_TYPES.forEach((type) => {
+      spellChord(buildChord(type.id, root)).forEach((n) => {
+        expect(`${root.name}${type.suffix} ${n.name} ${pitch(n.name)}`).toBe(`${root.name}${type.suffix} ${n.name} ${n.midi % 12}`);
+      });
+    }));
+  });
+});

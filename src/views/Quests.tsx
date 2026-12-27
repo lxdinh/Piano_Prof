@@ -111,7 +111,7 @@ export default function Quests() {
   };
 
   return (
-    <Screen title="Daily quests" sub={allDone ? 'All done. New ones tomorrow!' : 'New ones every day at midnight'}>
+    <Screen title="Daily quests" sub={allDone ? 'All done. New ones tomorrow!' : 'New ones every day at midnight'} contentStyle={{ paddingTop: 8, justifyContent: isTablet ? 'center' : 'flex-start' }}>
       <View style={{ flexDirection: 'row', gap: isTablet ? 40 : 20, alignItems: 'flex-start', width: '100%', maxWidth: 1040, alignSelf: 'center' }}>
         <View style={{ width: isTablet ? 300 : 216, alignItems: 'center', gap: 14 }}>
           <Maestro mood={allDone ? 'trophy' : 'conduct'} size={isTablet ? 180 : 104} bg={colors.surface2} float />

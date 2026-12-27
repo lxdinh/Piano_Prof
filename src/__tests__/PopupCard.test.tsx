@@ -10,7 +10,7 @@
 // matter how large it is.
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { render, fireEvent } from '@testing-library/react-native';
 
 let mockCanvas = { w: 852, h: 394 };
 let mockIsTablet = false;
@@ -138,5 +138,19 @@ describe('PopupCard — content', () => {
   it('renders what it is given', () => {
     const tree = render(<PopupCard><Text>Start lesson</Text></PopupCard>);
     expect(tree.getByText('Start lesson')).toBeTruthy();
+  });
+});
+
+describe('PopupCard — tall content and the way out', () => {
+  it('lets the inner layer shrink, so long content scrolls inside the card', () => {
+    // Without this the Start button sat below the bottom of a phone screen.
+    expect(clipStyle(render(<PopupCard><Text>hi</Text></PopupCard>)).flexShrink).toBe(1);
+  });
+  it('shows a labelled close button only when it can be closed', () => {
+    const close = jest.fn();
+    const r = render(<PopupCard onDismiss={close} closeLabel="Close"><Text>hi</Text></PopupCard>);
+    fireEvent.press(r.getByLabelText('Close'));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(render(<PopupCard closeLabel="Close"><Text>hi</Text></PopupCard>).queryByLabelText('Close')).toBeNull();
   });
 });

@@ -22,7 +22,8 @@ import { Fonts } from '../theme/tokens';
 import { handColor, rgbCss } from '../theme/handColors';
 import Icon from '../ui/Icon';
 import PPButton from '../ui/PPButton';
-import { IconButton, ScreenHeader } from '../ui/Screen';
+import Maestro from '../ui/Maestro';
+import { IconButton, Moment, ScreenHeader } from '../ui/Screen';
 import Piano from '../ui/Piano';
 import { useHardware } from '../state/HardwareProvider';
 import { midiToNote, LED_LOW_MIDI, LED_HIGH_MIDI } from '../lesson1/data';
@@ -54,7 +55,7 @@ function fmt(sec: number): string {
 
 export default function SongPlayer() {
   const { colors } = useAppTheme();
-  const { params, go, back } = useRouter();
+  const { params, go, back, replace } = useRouter();
   const { isTablet } = useStage();
   const insets = useSafeAreaInsets();
   const tr = useT();
@@ -246,15 +247,11 @@ export default function SongPlayer() {
 
   if (!song) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-        <ScreenHeader />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 }}>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>{tr('player.notFound')}</Text>
-          <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft, textAlign: 'center' }}>
-            {tr('player.notFoundHint')}
-          </Text>
-        </View>
-      </View>
+      <Moment
+        header={<ScreenHeader />} title={tr('player.notFound')} body={tr('player.notFoundHint')}
+        art={<Maestro mood="confused" size={150} bg={colors.surface2} />}
+        actions={<PPButton label="Go to songs" size="md" variant="green" onPress={() => replace('songs')} />}
+      />
     );
   }
 
@@ -268,7 +265,7 @@ export default function SongPlayer() {
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontFamily: Fonts.family.black, fontSize: 18, color: colors.ink }}>{song.title}</Text>
           <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkSoft }}>
-            {keyName} · {Math.round(tempoBpm)} BPM
+            {keyName}, {Math.round(tempoBpm)} BPM
           </Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>

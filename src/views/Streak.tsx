@@ -37,10 +37,10 @@ export default function Streak() {
   const earned = new Set(earnedMilestones(streak).map((m) => m.days));
   const now = new Date();
   const cells = p ? monthCalendar(p) : [];
-  const cell = isTablet ? 42 : 27;
+  const cell = isTablet ? 42 : 26;
 
   return (
-    <Screen title="Your streak">
+    <Screen title="Your streak" contentStyle={{ justifyContent: isTablet ? 'center' : 'flex-start' }}>
       <View style={{ flexDirection: 'row', gap: 18, alignItems: 'flex-start', width: '100%', maxWidth: 1000, alignSelf: 'center' }}>
         <View style={{ flex: 1, gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -103,10 +103,10 @@ export default function Streak() {
         </Card>
       </View>
 
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 20, width: '100%', maxWidth: 1000, alignSelf: 'center' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: isTablet ? 32 : 12, width: '100%', maxWidth: 1000, alignSelf: 'center' }}>
         {MILESTONES.map((m, i) => {
           const on = earned.has(m.days);
-          const size = isTablet ? 76 : 54;
+          const size = isTablet ? 76 : 44;
           return (
             <View key={m.days} accessible accessibilityLabel={`${m.name}, ${m.days} days, ${on ? 'earned' : 'not earned yet'}`} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
               <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2.5, borderColor: on ? BADGE[i].color : colors.line, backgroundColor: on ? colors.selGold : colors.surface2, alignItems: 'center', justifyContent: 'center' }}>

@@ -140,7 +140,7 @@ describe('generateSongLesson — the C → Am → F → G course', () => {
   it('carries the course metadata the Lesson screen shows', () => {
     expect(course.id).toBe('course-test');
     expect(course.title).toBe('Test Song');
-    expect(course.subtitle).toBe('C major · 100 BPM · 8 bars');
+    expect(course.subtitle).toBe('C major, 100 BPM, 8 bars');
     expect(course.xpReward).toBe(50);
     expect(steps.length).toBeGreaterThanOrEqual(8);
     expect(steps.length).toBeLessThanOrEqual(12);

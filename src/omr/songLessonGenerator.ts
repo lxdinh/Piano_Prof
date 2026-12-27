@@ -77,7 +77,7 @@ export function generateSongLesson(song: ImportedSong): GeneratedCourse {
   return {
     id: `course-${song.id}`,
     title: song.title,
-    subtitle: `${a.key.name} · ${Math.round(a.tempoBpm)} BPM · ${a.measureCount} bars`,
+    subtitle: `${a.key.name}, ${Math.round(a.tempoBpm)} BPM, ${a.measureCount} bars`,
     xpReward: XP_REWARD,
     lesson: { steps },
   };
@@ -366,7 +366,7 @@ function rightHandSteps(melody: NoteEvent[], a: SongAnalysis, xp: XpBudget): Les
       { type: 'ledOff', notes },
       ...xp.quiz(),
     );
-    steps.push({ title: sections.length > 1 ? `Right hand · ${s.letter}` : 'Right hand', segments });
+    steps.push({ title: sections.length > 1 ? `Right hand, part ${s.letter}` : 'Right hand', segments });
   }
   return steps;
 }

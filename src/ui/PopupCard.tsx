@@ -54,7 +54,9 @@ export default function PopupCard({
         onPress={onDismiss}
         disabled={!onDismiss}
         style={{
-          position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+          // Past the edges on purpose: the stage keeps a gutter around the
+          // screen (wider beside a camera cutout) and it should dim too.
+          position: 'absolute', top: -10, left: -120, right: -120, bottom: -10,
           backgroundColor: 'rgba(20,16,10,0.55)',
         }}
       />

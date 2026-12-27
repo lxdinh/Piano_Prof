@@ -53,11 +53,11 @@ export default function Diploma() {
   const stats: [GlyphName, string][] = [
     ['streak', plural(streak, 'day')], ['xp', `${p.xp} XP`], ['songs', plural(songsLearned(p), 'song')],
   ];
-  const k = isTablet ? 1.5 : 1;
+  const k = isTablet ? 1.5 : 0.95;
 
   return (
-    <Screen close contentStyle={{ paddingTop: 0, justifyContent: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 26, marginTop: isTablet ? 0 : -40 }}>
+    <Screen close contentStyle={{ paddingBottom: 14, justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 26 }}>
         <View style={{ width: 540 * k, flexShrink: 1, backgroundColor: PAPER, borderRadius: 16, borderWidth: 4, borderColor: GOLD, padding: 5 }}>
           <View style={{ borderWidth: 1.5, borderColor: GOLD, borderRadius: 9, paddingVertical: 12 * k, paddingHorizontal: 20, alignItems: 'center' }}>
             <View style={{ width: 72 * k, height: 72 * k, borderRadius: 60, backgroundColor: GOLD, alignItems: 'center', justifyContent: 'center' }}>

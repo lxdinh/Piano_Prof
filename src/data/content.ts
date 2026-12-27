@@ -134,7 +134,7 @@ export const SHELVES: Shelf[] = [
     levelId: 'kg', title: 'Kindergarten · Grade 1', color: '#58CC02', deep: '#3D8E00',
     items: [
       { id: 'k2', kind: 'lesson',  title: 'Find Middle C', sub: 'Your home base', state: 'done', stars: 3 },
-      { id: 'k1', kind: 'lesson',  title: 'First 3 Notes', sub: 'C · D · E', state: 'done', stars: 3 },
+      { id: 'k1', kind: 'lesson',  title: 'First 3 Notes', sub: 'C, D and E', state: 'done', stars: 3 },
       { id: 'k3', kind: 'song',    title: 'Twinkle Twinkle', sub: 'Trad.', state: 'done', stars: 2 },
       { id: 'k4', kind: 'concept', title: 'Loud & Soft', sub: 'Dynamics for tiny hands', state: 'done', stars: 3 },
     ],
@@ -142,7 +142,7 @@ export const SHELVES: Shelf[] = [
   {
     levelId: 'el', title: 'Elementary · Grade 3', color: '#5BB8E3', deep: '#2E84AD',
     items: [
-      { id: 'e1', kind: 'lesson',  title: 'Pop Chords I', sub: 'C · G · Am · F', state: 'done', stars: 3 },
+      { id: 'e1', kind: 'lesson',  title: 'Pop Chords I', sub: 'C, G, Am and F', state: 'done', stars: 3 },
       { id: 'e2', kind: 'lesson',  title: 'Both Hands', sub: 'Left + right together', state: 'active', progress: 60 },
       { id: 'e3', kind: 'song',    title: 'Let It Be', sub: 'The Beatles', state: 'locked' },
       { id: 'e4', kind: 'concept', title: 'Reading Rhythm', sub: 'Quarter & half notes', state: 'locked' },
