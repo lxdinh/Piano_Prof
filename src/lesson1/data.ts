@@ -3,6 +3,7 @@
 // exactly this structure. Levels follow the school stages (KG → … → Master).
 import { handColor, Hand, Finger } from '../theme/handColors';
 import { Dynamic } from './evaluation';
+import type { BiteId } from './firstLesson';
 
 // ── Global config ─────────────────────────────
 export const KEYBOARD = { lowest: 'C2', highest: 'C7', keys: 61 };  // 5-octave, Middle C = C4
@@ -149,6 +150,12 @@ export type Segment =
   | ({ type: 'songDemo' } & SongConfig)
   | ({ type: 'playAlong' } & SongConfig)
   | { type: 'quiz'; mode: 'multipleChoice'; question: string; options: string[]; answer: number; retryUntilCorrect?: boolean; onWrong?: { label: string }; onCorrect?: { typeSay: string } }
+  // The recorded first lesson (see firstLesson.ts and teacher.ts): a line said and
+  // played at once; a line followed by the learner's own try; and a second look at
+  // the tries that did not work out. `last` = no more chances after this one.
+  | { type: 'talk'; clip: 'welcome' | 'finish' }
+  | { type: 'bite'; id: BiteId }
+  | { type: 'comeBack'; last?: boolean }
   | { type: 'nextButton' }
   | { type: 'awardXP'; amount: number }
   | { type: 'lessonCompleteScreen' };
