@@ -284,6 +284,21 @@ describe('talking and playing at the same time', () => {
     w.engine.stop();
   });
 
+  it('keeps the green light on when a hint cuts into the teacher showing that same key', async () => {
+    const w = world();
+    w.engine.gotoStep(2);
+    while (!w.practice) await pass(100);
+    await pass(3000);
+    w.engine.replayLine();
+    while (!w.downs.has('C4')) await pass(20);
+    await press(w, 'A#6'); await pass(240);      // both while he is still on the C
+    expect(w.downs.has('C4')).toBe(true);
+    await press(w, 'A#6'); await pass(600);
+    expect(heard()).toContain('hint-1');
+    expect(w.green()[0]).toBe('C4');
+    w.engine.stop();
+  });
+
   it('shows it once more to a learner who sits still, then waits without nagging', async () => {
     const w = world();
     w.engine.gotoStep(2);

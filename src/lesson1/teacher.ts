@@ -225,9 +225,9 @@ export class Teacher {
           if (t.stuck) { finish('stuck'); return; }
           if (t.needsHint) {
             helping = true;
-            this.light(t, helping);
             const h = this.pick('hint');
             this.say(h.clip, h.line);
+            this.light(t, helping);   // last: whatever he was showing goes out first
           }
           return;
         }
