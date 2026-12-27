@@ -1,6 +1,6 @@
 // Piano Professor — stage/canvas resolver. The app is landscape-locked and
 // rendered into a fixed logical *canvas* that <Stage> scales to fit the device
-// (see src/ui/FitBox.tsx). Phones use a compact canvas, tablets/desktop a
+// (see src/nav/Stage.tsx). Phones use a compact canvas, tablets/desktop a
 // roomier one, so a big screen gives more room at the same text size rather
 // than a zoomed-in phone layout. Both match the uploaded prototype mockups.
 import { useWindowDimensions } from 'react-native';
@@ -14,7 +14,7 @@ export interface Stage {
   canvas: { w: number; h: number };
   isTablet: boolean;
   isDesktop: boolean;
-  /** Cap FitBox upscaling so text stays crisp on very large screens. */
+  /** Cap upscaling so text stays crisp on very large screens. */
   maxScale: number;
 }
 

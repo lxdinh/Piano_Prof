@@ -17,15 +17,15 @@ export interface ChordType {
 }
 
 export const CHORD_TYPES: ChordType[] = [
-  { id: 'major', suffix: '',     label: 'Major',        semis: [0, 4, 7],     degrees: ['1', '3', '5'],         steps: 'Whole+Half · Half+Whole (4-3)', letterSteps: [0, 2, 4],    punch: 'Happy ☀️',    line: 'Bright like a sunny birthday.', color: '#58CC02', deep: '#3D8E00' },
-  { id: 'minor', suffix: 'm',    label: 'Minor',        semis: [0, 3, 7],     degrees: ['1', '♭3', '5'],        steps: 'Half+Whole · Whole+Half (3-4)', letterSteps: [0, 2, 4],    punch: 'Sad 🌧️',      line: 'Slide the middle note DOWN a half-step.', color: '#5BB8E3', deep: '#2E84AD' },
-  { id: 'dim',   suffix: 'dim',  label: 'Diminished',   semis: [0, 3, 6],     degrees: ['1', '♭3', '♭5'],       steps: 'Half+Whole · Half+Whole (3-3)', letterSteps: [0, 2, 4],    punch: 'Spooky 👻',   line: 'Both top notes squished down — scary movie!', color: '#9b6bff', deep: '#6b3fd4' },
-  { id: 'aug',   suffix: 'aug',  label: 'Augmented',    semis: [0, 4, 8],     degrees: ['1', '3', '♯5'],        steps: 'Whole+Half · Whole+Half (4-4)', letterSteps: [0, 2, 4],    punch: 'Dreamy ✨',   line: 'Stretch the top note UP — floaty and mysterious.', color: '#FF7A52', deep: '#C2410C' },
-  { id: 'maj7',  suffix: 'maj7', label: 'Major 7th',    semis: [0, 4, 7, 11], degrees: ['1', '3', '5', '7'],    steps: 'Add the note a half-step under the root', letterSteps: [0, 2, 4, 6], punch: 'Jazzy 😎',    line: 'Smooth, classy, coffee-shop vibes.', color: '#F5B800', deep: '#C28A00' },
-  { id: 'dom7',  suffix: '7',    label: 'Dominant 7th', semis: [0, 4, 7, 10], degrees: ['1', '3', '5', '♭7'],   steps: 'Add a whole-step under the root', letterSteps: [0, 2, 4, 6], punch: 'Bluesy 🎷',   line: 'Itchy — it really wants to go home.', color: '#F5B800', deep: '#C28A00' },
-  { id: 'min7',  suffix: 'm7',   label: 'Minor 7th',    semis: [0, 3, 7, 10], degrees: ['1', '♭3', '5', '♭7'],  steps: 'Minor chord + a flat 7th', letterSteps: [0, 2, 4, 6], punch: 'Chill 🛋️',    line: 'Mellow and cozy, like a lazy Sunday.', color: '#F5B800', deep: '#C28A00' },
-  { id: 'sus2',  suffix: 'sus2', label: 'Suspended 2',  semis: [0, 2, 7],     degrees: ['1', '2', '5'],         steps: 'Swap the 3rd for the 2nd', letterSteps: [0, 1, 4],    punch: 'Open 🌅',     line: 'No happy/sad — wide and waiting.', color: '#58CC02', deep: '#3D8E00' },
-  { id: 'sus4',  suffix: 'sus4', label: 'Suspended 4',  semis: [0, 5, 7],     degrees: ['1', '4', '5'],         steps: 'Swap the 3rd for the 4th', letterSteps: [0, 3, 4],    punch: 'Suspense 🎬', line: 'Hangs in the air — needs to resolve!', color: '#58CC02', deep: '#3D8E00' },
+  { id: 'major', suffix: '',     label: 'Major',        semis: [0, 4, 7],     degrees: ['1', '3', '5'],         steps: 'Go up 4 keys, then 3 more', letterSteps: [0, 2, 4],    punch: 'Happy',    line: 'Bright like a sunny birthday.', color: '#58CC02', deep: '#3D8E00' },
+  { id: 'minor', suffix: 'm',    label: 'Minor',        semis: [0, 3, 7],     degrees: ['1', '♭3', '5'],        steps: 'Go up 3 keys, then 4 more', letterSteps: [0, 2, 4],    punch: 'Sad',      line: 'Take a major chord and slide the middle note down one key.', color: '#5BB8E3', deep: '#2E84AD' },
+  { id: 'dim',   suffix: 'dim',  label: 'Diminished',   semis: [0, 3, 6],     degrees: ['1', '♭3', '♭5'],       steps: 'Go up 3 keys, then 3 more', letterSteps: [0, 2, 4],    punch: 'Spooky',   line: 'Both top notes squashed down. Scary movie!', color: '#9b6bff', deep: '#6b3fd4' },
+  { id: 'aug',   suffix: 'aug',  label: 'Augmented',    semis: [0, 4, 8],     degrees: ['1', '3', '♯5'],        steps: 'Go up 4 keys, then 4 more', letterSteps: [0, 2, 4],    punch: 'Dreamy',   line: 'The top note stretches up one key. Floaty and mysterious.', color: '#FF7A52', deep: '#C2410C' },
+  { id: 'maj7',  suffix: 'maj7', label: 'Major 7th',    semis: [0, 4, 7, 11], degrees: ['1', '3', '5', '7'],    steps: 'A major chord, plus the key just below the next root', letterSteps: [0, 2, 4, 6], punch: 'Jazzy',    line: 'Smooth, classy, coffee-shop vibes.', color: '#F5B800', deep: '#C28A00' },
+  { id: 'dom7',  suffix: '7',    label: 'Dominant 7th', semis: [0, 4, 7, 10], degrees: ['1', '3', '5', '♭7'],   steps: 'A major chord, plus the key two below the next root', letterSteps: [0, 2, 4, 6], punch: 'Bluesy',   line: 'Itchy. It really wants to go home.', color: '#F5B800', deep: '#C28A00' },
+  { id: 'min7',  suffix: 'm7',   label: 'Minor 7th',    semis: [0, 3, 7, 10], degrees: ['1', '♭3', '5', '♭7'],  steps: 'A minor chord, plus the key two below the next root', letterSteps: [0, 2, 4, 6], punch: 'Chill',    line: 'Mellow and cozy, like a lazy Sunday.', color: '#F5B800', deep: '#C28A00' },
+  { id: 'sus2',  suffix: 'sus2', label: 'Suspended 2',  semis: [0, 2, 7],     degrees: ['1', '2', '5'],         steps: 'A major chord with the middle note moved down 2 keys', letterSteps: [0, 1, 4],    punch: 'Open',     line: 'Not happy, not sad. Wide and waiting.', color: '#58CC02', deep: '#3D8E00' },
+  { id: 'sus4',  suffix: 'sus4', label: 'Suspended 4',  semis: [0, 5, 7],     degrees: ['1', '4', '5'],         steps: 'A major chord with the middle note moved up 1 key', letterSteps: [0, 3, 4],    punch: 'Suspense', line: 'Hangs in the air and wants to settle.', color: '#58CC02', deep: '#3D8E00' },
 ];
 
 export const chordTypeById = (id: string): ChordType =>
@@ -41,10 +41,14 @@ export const CHORD_FAMILIES: ChordFamily[] = [
 
 export interface ChordRoot { name: string; midi: number; letter: number; }
 
+/** All twelve, each spelled the way songbooks usually write it. */
 export const CHORD_ROOTS: ChordRoot[] = [
-  { name: 'C', midi: 60, letter: 0 }, { name: 'D', midi: 62, letter: 1 },
+  { name: 'C', midi: 60, letter: 0 }, { name: 'D♭', midi: 61, letter: 1 },
+  { name: 'D', midi: 62, letter: 1 }, { name: 'E♭', midi: 63, letter: 2 },
   { name: 'E', midi: 64, letter: 2 }, { name: 'F', midi: 65, letter: 3 },
-  { name: 'G', midi: 67, letter: 4 }, { name: 'A', midi: 69, letter: 5 },
+  { name: 'F♯', midi: 66, letter: 3 }, { name: 'G', midi: 67, letter: 4 },
+  { name: 'A♭', midi: 68, letter: 5 }, { name: 'A', midi: 69, letter: 5 },
+  { name: 'B♭', midi: 70, letter: 6 }, { name: 'B', midi: 71, letter: 6 },
 ];
 
 export interface BuiltChord {
@@ -72,7 +76,8 @@ export function spellChord(chord: BuiltChord): SpelledNote[] {
     let diff = (midi % 12) - LETTER_PC[letterIdx];
     if (diff > 6) diff -= 12;
     if (diff < -6) diff += 12;
-    const acc = diff === 0 ? '' : diff === 1 ? '♯' : diff === -1 ? '♭' : diff === 2 ? '𝄪' : diff === -2 ? '𝄫' : '';
+    // Written twice rather than with 𝄪 and 𝄫, which most phone fonts lack.
+    const acc = diff === 0 ? '' : diff === 1 ? '♯' : diff === -1 ? '♭' : diff === 2 ? '♯♯' : diff === -2 ? '♭♭' : '';
     return { name: LETTER_NAMES[letterIdx] + acc, letterIdx, acc, midi };
   });
 }
@@ -103,11 +108,13 @@ export const COF_FLAT_ORDER = ['B♭', 'E♭', 'A♭', 'D♭', 'G♭', 'C♭', '
 
 export const majTriad = (r: number) => [r, r + 4, r + 7];
 export const minTriad = (r: number) => [r, r + 3, r + 7];
+/** The natural minor scale — the same notes as its relative major. */
+export const minScaleMidi = (r: number) => [0, 2, 3, 5, 7, 8, 10].map((s) => r + s);
 export const majScaleMidi = (r: number) => [0, 2, 4, 5, 7, 9, 11].map((s) => r + s);
 
 export function cofSigText(k: CofKey): string {
   if (k.sig === 0) return 'No sharps or flats';
   const order = k.acc === '#' ? COF_SHARP_ORDER : COF_FLAT_ORDER;
   const word = k.acc === '#' ? (k.sig === 1 ? 'sharp' : 'sharps') : (k.sig === 1 ? 'flat' : 'flats');
-  return `${k.sig} ${word} · ${order.slice(0, k.sig).join(' ')}`;
+  return `${k.sig} ${word}: ${order.slice(0, k.sig).join(' ')}`;
 }

@@ -16,6 +16,7 @@ import { useT } from '../i18n/useT';
 import { Fonts } from '../theme/tokens';
 import Icon from '../ui/Icon';
 import PPButton from '../ui/PPButton';
+import { IconButton, ScreenHeader } from '../ui/Screen';
 import { getImportedSong, registerImportedSong, ImportedSong } from '../omr/importedSongs';
 import { parseMusicXmlScore } from '../omr/musicxmlScore';
 import { analyzeSong } from '../omr/analyzeSong';
@@ -48,7 +49,7 @@ export function notationHtml(xml: string): string {
 </style>
 <script src="${OSMD_CDN}"></script>
 </head><body>
-<div id="osmd"></div><div id="msg">Loading notation…</div>
+<div id="osmd"></div><div id="msg">Drawing the music…</div>
 <script>
   const xml = ${literal};
   const post = (m) => { if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(m); };
@@ -74,7 +75,7 @@ export function notationHtml(xml: string): string {
 
 const clampTempo = (bpm: number) => Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, bpm));
 
-/** "C major · 8 bars · C Am F G" — what the learner is about to play, in one line. */
+/** "C major, 8 bars, C Am F G" — what the learner is about to play, in one line. */
 function summarize(song: ImportedSong): string {
   const a = analyzeSong(song.score, song.xml);
   const chords: string[] = [];
@@ -83,7 +84,7 @@ function summarize(song: ImportedSong): string {
     if (chords.length >= 4) break;
   }
   const bars = `${song.score.measureCount} ${song.score.measureCount === 1 ? 'bar' : 'bars'}`;
-  return [a.key.name, bars, chords.length ? chords.join(' ') : null].filter(Boolean).join(' · ');
+  return [a.key.name, bars, chords.length ? chords.join(' ') : null].filter(Boolean).join(', ');
 }
 
 type WebState = 'loading' | 'ready' | 'error';
@@ -155,10 +156,8 @@ export default function ReviewScore() {
 
   if (!song) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-        <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back" style={{ padding: 14, alignSelf: 'flex-start' }}>
-          <Icon name="chevronLeft" size={28} color={colors.ink} />
-        </Pressable>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <ScreenHeader />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 }}>
           <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>{tr('review.notFound')}</Text>
           <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft, textAlign: 'center' }}>
@@ -169,7 +168,7 @@ export default function ReviewScore() {
     );
   }
 
-  const label = { fontFamily: Fonts.family.black, fontSize: 12, color: colors.inkFaint, textTransform: 'uppercase' as const, letterSpacing: 1 };
+  const label = { fontFamily: Fonts.family.black, fontSize: 14, color: colors.ink };
   const stepper = (delta: number, glyph: string, testID: string) => {
     const atEdge = delta < 0 ? tempo <= TEMPO_MIN : tempo >= TEMPO_MAX;
     return (
@@ -196,11 +195,9 @@ export default function ReviewScore() {
       {/* ── left: the engraved score ── */}
       <View style={{ flex: 3, paddingLeft: 6, paddingRight: 4, paddingBottom: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} style={{ padding: 10 }}>
-            <Icon name="chevronLeft" size={28} color={colors.ink} />
-          </Pressable>
+          <IconButton icon="chevronLeft" label="Back" onPress={back} />
           <Text style={{ flex: 1, fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }} numberOfLines={1}>
-            {song.pageCount} {song.pageCount === 1 ? 'page' : 'pages'} · {song.score.events.length} notes
+            {song.pageCount} {song.pageCount === 1 ? 'page' : 'pages'}, {song.score.events.length} notes
           </Text>
         </View>
         {/* Sheet music is paper: the card stays white in both themes so the

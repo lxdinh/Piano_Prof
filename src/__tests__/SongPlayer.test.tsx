@@ -391,11 +391,11 @@ describe('SongPlayer — leaving', () => {
     expect(rafRequests).toBe(requests);
   });
 
-  it('Learn A→Z pauses the song and opens the generated lesson', () => {
+  it('Learn it pauses the song and opens the generated lesson', () => {
     const r = render(<SongPlayer />);
     press(r, 'Play');
     advance(600);
-    press(r, 'Learn A→Z');
+    press(r, 'Learn it');
 
     expect(mockHw.ledClear).toHaveBeenCalledTimes(1);
     expect(mockGenerate).toHaveBeenCalledWith(expect.objectContaining({ id: 'song-player-test' }));

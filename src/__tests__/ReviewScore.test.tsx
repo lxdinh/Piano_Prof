@@ -131,7 +131,7 @@ describe('ReviewScore — the screen', () => {
     expect(r.getByTestId('title-input').props.value).toBe('Test song');
     expect(r.getByText('100 BPM')).toBeTruthy();
     // key · bars · chords, straight from analyzeSong
-    expect(r.getByText(/C major · 8 bars · C Am F G/)).toBeTruthy();
+    expect(r.getByText(/C major, 8 bars, C Am F G/)).toBeTruthy();
 
     const web = r.getByTestId('webview');
     expect(web.props.whitelist).toEqual(['*']);
@@ -201,7 +201,7 @@ describe('ReviewScore — the screen', () => {
 
   it('Learn generates a course and runs it through the lesson route', () => {
     const r = render(<ReviewScore />);
-    fireEvent.press(r.getByText('Learn A→Z'));
+    fireEvent.press(r.getByText('Learn it'));
 
     expect(mockGenerateSongLesson).toHaveBeenCalledWith(expect.objectContaining({ id: 'song-test' }));
     expect(mockGo).toHaveBeenCalledWith('lesson', {

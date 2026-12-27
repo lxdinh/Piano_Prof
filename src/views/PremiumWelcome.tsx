@@ -1,31 +1,28 @@
 // Piano Professor — the moment right after paying.
-// An immediate, concrete win (gems + a named 7-day plan) so the purchase feels
-// justified straight away and turns into practice rather than buyer's remorse.
+// An immediate, concrete win (gems) and a week of real lessons to play, so the
+// purchase turns into practice.
 import React, { useEffect, useRef } from 'react';
-import { View, Text, ScrollView, Animated } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, Text } from 'react-native';
+
 import { useAppTheme } from '../theme/AppTheme';
 import { useApp } from '../state/AppState';
 import { useRouter } from '../nav/Router';
+import { useStage } from '../theme/responsive';
 import { Fonts } from '../theme/tokens';
-import Icon from '../ui/Icon';
+import GlyphIcon from '../ui/GlyphIcon';
 import Maestro from '../ui/Maestro';
 import PPButton from '../ui/PPButton';
+import { FullBleed } from '../ui/Screen';
 import { PREMIUM_WELCOME_GEMS, PREMIUM_PLAN, applyPremiumWelcome, hasPremiumWelcome } from '../data/premium';
 
-const PERKS: { icon: string; title: string; desc: string }[] = [
-  { icon: '❤️', title: 'Unlimited hearts', desc: 'Never get blocked mid-practice' },
-  { icon: '⚡', title: 'Double XP', desc: 'Every lesson counts twice' },
-  { icon: '🧊', title: 'Monthly streak repair', desc: 'One missed day never ends your run' },
-  { icon: '🎵', title: 'Exclusive songs', desc: 'A new premium song every month' },
-];
+const BROWN = '#4A3200';
 
 export default function PremiumWelcome() {
   const { colors } = useAppTheme();
   const { activeProfile, updateActive } = useApp();
   const { go, reward } = useRouter();
+  const { isTablet } = useStage();
   const granted = useRef(false);
-  const pop = useRef(new Animated.Value(0)).current;
 
   // Grant the welcome bonus exactly once (also guarded inside applyPremiumWelcome).
   useEffect(() => {
@@ -35,62 +32,37 @@ export default function PremiumWelcome() {
       updateActive(applyPremiumWelcome(activeProfile));
       reward('gems', PREMIUM_WELCOME_GEMS);
     }
-    Animated.spring(pop, { toValue: 1, friction: 5, useNativeDriver: true }).start();
-  }, [activeProfile, updateActive, pop, reward]);
+  }, [activeProfile, updateActive, reward]);
 
   return (
-    <LinearGradient colors={[colors.gold, '#FF9600']} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }} showsVerticalScrollIndicator={false}>
-        <View style={{ alignItems: 'center', gap: 10 }}>
-          <Maestro mood="trophy" size={110} bg="#ffffff44" float />
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 30, color: '#fff', textAlign: 'center' }}>
-            Welcome to Premium! 🎉
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: isTablet ? 60 : 30, paddingHorizontal: isTablet ? 70 : 24 }}>
+      <FullBleed gradient={['#FFCB2E', '#F5A623']} />
+      <View style={{ flex: 1, gap: isTablet ? 18 : 9, alignItems: 'flex-start' }}>
+        <Maestro mood="trophy" size={isTablet ? 200 : 112} bg="#ffffff66" ring={5} ringColor="#ffffff99" float />
+        <Text accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 44 : 29, lineHeight: isTablet ? 52 : 35, color: BROWN }}>
+          Welcome to Premium
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <GlyphIcon name="gems" size={24} color={BROWN} />
+          <Text style={{ flexShrink: 1, fontFamily: Fonts.family.heavy, fontSize: isTablet ? 19 : 15, color: BROWN }}>
+            {PREMIUM_WELCOME_GEMS} gems, unlimited hearts and double XP are yours
           </Text>
-          <Animated.View style={{
-            flexDirection: 'row', alignItems: 'center', gap: 8,
-            backgroundColor: '#ffffff33', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 18,
-            transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
-          }}>
-            <Icon name="gem" size={22} color="#fff" />
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 20, color: '#fff' }}>
-              +{PREMIUM_WELCOME_GEMS} gems
-            </Text>
-          </Animated.View>
         </View>
+        <PPButton label="Start day 1" size="lg" variant="green" onPress={() => go('home')} style={{ marginTop: 4 }} />
+      </View>
 
-        {/* perks now live in every session */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {PERKS.map((p) => (
-            <View key={p.title} style={{
-              flexGrow: 1, flexBasis: 200, flexDirection: 'row', alignItems: 'center', gap: 10,
-              backgroundColor: '#ffffff26', borderRadius: 16, padding: 12,
-            }}>
-              <Text style={{ fontSize: 22 }}>{p.icon}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: '#fff' }}>{p.title}</Text>
-                <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: '#ffffffcc' }}>{p.desc}</Text>
-              </View>
+      {/* A plan you can start today beats a vague "enjoy". */}
+      <View style={{ width: isTablet ? 500 : 370, backgroundColor: colors.surface, borderRadius: 24, paddingVertical: isTablet ? 24 : 14, paddingHorizontal: isTablet ? 28 : 20, gap: isTablet ? 14 : 7 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 24 : 18, color: colors.ink }}>Your first week</Text>
+        {PREMIUM_PLAN.map((d) => (
+          <View key={d.day} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: isTablet ? 36 : 28, height: isTablet ? 36 : 28, borderRadius: 18, backgroundColor: colors.selGold, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 17 : 14, color: colors.goldInk }}>{d.day}</Text>
             </View>
-          ))}
-        </View>
-
-        {/* a concrete plan — commitment beats a vague "enjoy premium" */}
-        <View style={{ backgroundColor: '#ffffff26', borderRadius: 20, padding: 16, gap: 8 }}>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 15, color: '#fff' }}>
-            Your next 7 days
-          </Text>
-          {PREMIUM_PLAN.map((d) => (
-            <View key={d.day} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#ffffff44', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontFamily: Fonts.family.black, fontSize: 12, color: '#fff' }}>{d.day}</Text>
-              </View>
-              <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: '#fff' }}>{d.title}</Text>
-            </View>
-          ))}
-        </View>
-
-        <PPButton label="Start day 1" size="lg" variant="white" full onPress={() => go('home')} />
-      </ScrollView>
-    </LinearGradient>
+            <Text style={{ flex: 1, fontFamily: Fonts.family.bold, fontSize: isTablet ? 18 : 15, color: colors.ink }}>{d.title}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }

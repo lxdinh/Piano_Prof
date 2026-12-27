@@ -201,7 +201,7 @@ describe('ImportSheet — helpers', () => {
 });
 
 describe('ImportSheet — picking pages', () => {
-  it('starts on the three tiles and never scans with nothing picked', async () => {
+  it('starts on the four tiles and never scans with nothing picked', async () => {
     mockCapture.mockResolvedValue(null); // learner dismissed the camera
     const r = render(<ImportSheet />);
     expect(r.getByText('import.title')).toBeTruthy();
@@ -213,7 +213,7 @@ describe('ImportSheet — picking pages', () => {
 
   it('lists pages in order, with a PDF as a page of its own', async () => {
     const r = render(<ImportSheet />);
-    await pressAsync(r, 'import.upload');
+    await pressAsync(r, 'import.library');
     await r.findByText('import.page 2');
     await pressAsync(r, 'import.pdf');
     await r.findByText('import.page 3');
@@ -223,7 +223,7 @@ describe('ImportSheet — picking pages', () => {
 
   it('reorders and removes pages', async () => {
     const r = render(<ImportSheet />);
-    await pressAsync(r, 'import.upload');
+    await pressAsync(r, 'import.library');
     await r.findByText('import.page 2');
     expect(r.getAllByText(/^page\d\.jpg$/).map((t) => t.props.children)).toEqual(['page1.jpg', 'page2.jpg']);
 
@@ -276,7 +276,7 @@ describe('ImportSheet — a real scan', () => {
   it('names the chords, spots the loop, and registers the song for review', async () => {
     mockRun.mockResolvedValue(twoChordSong());
     const r = render(<ImportSheet />);
-    await pressAsync(r, 'import.upload');
+    await pressAsync(r, 'import.library');
     await r.findByText('import.page 2');
     await pressAsync(r, 'import.read');
 

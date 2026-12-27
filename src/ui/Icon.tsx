@@ -9,7 +9,7 @@ export type IconName =
   | 'mic' | 'bell' | 'moon' | 'shield' | 'sound' | 'mute' | 'crown' | 'sparkle'
   | 'wifi' | 'arrowRight' | 'refresh' | 'target' | 'music' | 'book'
   | 'headphones' | 'grad' | 'gridShelf' | 'camera' | 'image' | 'swap' | 'pencil'
-  | 'skip' | 'share' | 'trash' | 'stop' | 'google' | 'apple';
+  | 'skip' | 'share' | 'trash' | 'stop' | 'google' | 'apple' | 'gift';
 
 interface Props { name: IconName; size?: number; color?: string; }
 
@@ -23,6 +23,7 @@ export default function Icon({ name, size = 24, color = '#2D2A26' }: Props) {
       case 'chevronDown': return <Polyline points="6 9 12 15 18 9" {...s} />;
       case 'close': return <G {...s}><Line x1="6" y1="6" x2="18" y2="18" /><Line x1="18" y1="6" x2="6" y2="18" /></G>;
       case 'check': return <Polyline points="4 12 10 18 20 6" {...s} />;
+      case 'gift': return <G {...s}><Rect x="4" y="12" width="16" height="9" rx="1.5" /><Rect x="3" y="7.5" width="18" height="4.5" rx="1.5" /><Line x1="12" y1="7.5" x2="12" y2="21" /><Path d="M12 7.5 C9 7.5 6.8 6.6 7.2 4.6 C7.7 2.4 11 3 12 7.5 C13 3 16.3 2.4 16.8 4.6 C17.2 6.6 15 7.5 12 7.5 Z" /></G>;
       case 'plus': return <G {...s}><Line x1="12" y1="5" x2="12" y2="19" /><Line x1="5" y1="12" x2="19" y2="12" /></G>;
       case 'lock': return <G {...s}><Rect x="5" y="11" width="14" height="9" rx="2" /><Path d="M8 11V8a4 4 0 0 1 8 0v3" /></G>;
       case 'play': return <Path d="M7 5l12 7-12 7z" {...f} />;

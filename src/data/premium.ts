@@ -13,15 +13,18 @@ import { nowMs } from '../services/dateKey';
 /** Gems granted once, the moment premium is unlocked. */
 export const PREMIUM_WELCOME_GEMS = 250;
 
-/** The 7-day plan shown on the welcome screen — a concrete commitment device. */
+/**
+ * The first-week plan on the welcome screen — a concrete commitment device.
+ * Every day names something that exists in the app (see data/lessonCatalog.ts).
+ */
 export const PREMIUM_PLAN: { day: number; title: string }[] = [
-  { day: 1, title: 'Unlock your first premium song' },
-  { day: 2, title: 'Both hands together' },
-  { day: 3, title: 'Play with feeling (loud & soft)' },
-  { day: 4, title: 'Your first full song, start to finish' },
-  { day: 5, title: 'Chord inversions' },
-  { day: 6, title: 'Play along at full tempo' },
-  { day: 7, title: 'Record and share your song' },
+  { day: 1, title: 'Find Middle C' },
+  { day: 2, title: 'Play your first 3 notes' },
+  { day: 3, title: 'Learn Twinkle Twinkle' },
+  { day: 4, title: 'Play loud and soft' },
+  { day: 5, title: 'Your first four chords' },
+  { day: 6, title: 'Bring in your left hand' },
+  { day: 7, title: 'Learn Ode to Joy' },
 ];
 
 /** Has this profile already collected the welcome bonus? */

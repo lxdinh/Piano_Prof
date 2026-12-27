@@ -1,129 +1,123 @@
-// Piano Professor — Streak screen: headline count, next milestone, calendar.
+// Piano Professor — Streak: the count, the next milestone, the calendar.
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text } from 'react-native';
+
 import { useAppTheme } from '../theme/AppTheme';
 import { useApp } from '../state/AppState';
 import { useRouter } from '../nav/Router';
+import { useStage } from '../theme/responsive';
+import { useT } from '../i18n/useT';
 import { Fonts } from '../theme/tokens';
-import Icon from '../ui/Icon';
-import { Card, ProgressBar } from '../ui/atoms';
-import ScrollFit from '../ui/ScrollFit';
 import {
   MILESTONES, nextMilestone, milestoneProgress, earnedMilestones, monthCalendar,
 } from '../data/streak';
+import GlyphIcon from '../ui/GlyphIcon';
+import Icon, { IconName } from '../ui/Icon';
+import PPButton from '../ui/PPButton';
+import Screen from '../ui/Screen';
+import { Card, ProgressBar } from '../ui/atoms';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+/** One drawn badge per milestone, in MILESTONES order. */
+const BADGE: { icon: IconName; color: string }[] = [
+  { icon: 'sparkle', color: '#58CC02' }, { icon: 'flame', color: '#FF6A2B' }, { icon: 'bolt', color: '#F5B800' },
+  { icon: 'star', color: '#F5B800' }, { icon: 'gem', color: '#4FC3F7' }, { icon: 'crown', color: '#F5B800' }, { icon: 'music', color: '#A855F7' },
+];
 
 export default function Streak() {
   const { colors } = useAppTheme();
-  const { activeProfile } = useApp();
-  const { back, go } = useRouter();
-  const insets = useSafeAreaInsets();
-  const p = activeProfile;
-  const streak = p?.streak ?? 0;
+  const { activeProfile: p, streak } = useApp();
+  const { go } = useRouter();
+  const { isTablet } = useStage();
+  const tr = useT();
   const freezes = p?.streakFreezes ?? 0;
   const next = nextMilestone(streak);
+  const toGo = next ? next.days - streak : 0;
   const earned = new Set(earnedMilestones(streak).map((m) => m.days));
-  const cells = p ? monthCalendar(p) : [];
   const now = new Date();
+  const cells = p ? monthCalendar(p) : [];
+  const cell = isTablet ? 42 : 27;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
-        <Pressable onPress={back} style={{ padding: 12 }}>
-          <Icon name="chevronLeft" size={28} color={colors.ink} />
-        </Pressable>
-        <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>Your Streak</Text>
-      </View>
-
-      <ScrollFit pad={20}>
-        <View style={{ width: 620, maxWidth: '100%', gap: 16, flexDirection: 'row', flexWrap: 'wrap' }}>
-          {/* left column: headline + milestone */}
-          <View style={{ flex: 1, minWidth: 260, gap: 16 }}>
-            <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 22 }}>
-              <Text style={{ fontSize: 64 }}>🔥</Text>
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 52, color: colors.streak }}>{streak}</Text>
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.inkSoft }}>
-                {streak === 1 ? 'day streak' : 'day streak'}
-              </Text>
-              {freezes > 0 && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.selSky, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12, marginTop: 6 }}>
-                  <Text style={{ fontSize: 15 }}>🧊</Text>
-                  <Text style={{ fontFamily: Fonts.family.black, fontSize: 13, color: colors.skyDeep }}>{freezes} streak freeze{freezes > 1 ? 's' : ''} ready</Text>
-                </View>
-              )}
-            </Card>
-
-            <Card style={{ gap: 10 }}>
-              {next ? (
-                <>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={{ fontSize: 24 }}>{next.emoji}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: Fonts.family.black, fontSize: 15, color: colors.ink }}>Next: {next.name}</Text>
-                      <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkFaint }}>{next.days - streak} more day{next.days - streak > 1 ? 's' : ''} to go</Text>
-                    </View>
-                    <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: colors.streak }}>{streak}/{next.days}</Text>
-                  </View>
-                  <ProgressBar value={milestoneProgress(streak) * 100} height={12} color={colors.streak} />
-                </>
-              ) : (
-                <Text style={{ fontFamily: Fonts.family.black, fontSize: 15, color: colors.ink, textAlign: 'center' }}>🏆 Every milestone earned — legendary!</Text>
-              )}
-              <Pressable onPress={() => go('shop')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 4 }}>
-                <Text style={{ fontSize: 14 }}>🧊</Text>
-                <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.skyDeep }}>Get a streak freeze in the shop</Text>
-              </Pressable>
-            </Card>
+    <Screen title="Your streak">
+      <View style={{ flexDirection: 'row', gap: 18, alignItems: 'flex-start', width: '100%', maxWidth: 1000, alignSelf: 'center' }}>
+        <View style={{ flex: 1, gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <GlyphIcon name="streak" size={isTablet ? 128 : 84} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 84 : 56, lineHeight: isTablet ? 88 : 60, color: colors.streakInk }}>{streak}</Text>
+              <Text style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 22 : 17, color: colors.ink }}>{tr('pf.dayStreak')}</Text>
+            </View>
           </View>
 
-          {/* right column: calendar + badges */}
-          <View style={{ flex: 1, minWidth: 260, gap: 16 }}>
-            <Card style={{ gap: 10 }}>
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.ink }}>{MONTHS[now.getMonth()]} {now.getFullYear()}</Text>
-              <View style={{ flexDirection: 'row' }}>
-                {DOW.map((d, i) => (
-                  <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: Fonts.family.bold, fontSize: 11, color: colors.inkFaint }}>{d}</Text>
-                ))}
-              </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                {cells.map((c, i) => (
-                  <View key={i} style={{ width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 3 }}>
-                    {c && (
-                      <View style={{
-                        width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
-                        backgroundColor: c.active ? colors.streak : 'transparent',
-                        borderWidth: c.today && !c.active ? 2 : 0, borderColor: colors.streak,
-                      }}>
-                        <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: c.active ? '#fff' : colors.inkSoft }}>{c.day}</Text>
-                      </View>
-                    )}
-                  </View>
-                ))}
-              </View>
-            </Card>
+          <Card pad={14} style={{ gap: 8 }}>
+            {next ? (
+              <>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ flexShrink: 1, fontFamily: Fonts.family.black, fontSize: 16, color: colors.ink }}>
+                    {toGo === 1 ? 'One more day' : `${toGo} more days`} to {next.name}
+                  </Text>
+                  <Text style={{ fontFamily: Fonts.family.black, fontSize: 15, color: colors.streakInk }}>{streak}/{next.days}</Text>
+                </View>
+                <ProgressBar value={milestoneProgress(streak) * 100} height={12} color={colors.streak} />
+              </>
+            ) : (
+              <Text style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.ink }}>Every milestone earned. Legendary!</Text>
+            )}
+          </Card>
 
-            <Card style={{ gap: 10 }}>
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.ink }}>Milestones</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                {MILESTONES.map((m) => {
-                  const on = earned.has(m.days);
-                  return (
-                    <View key={m.days} style={{ alignItems: 'center', width: 62, gap: 2, opacity: on ? 1 : 0.4 }}>
-                      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: on ? colors.selGold : colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ fontSize: 22 }}>{m.emoji}</Text>
-                      </View>
-                      <Text style={{ fontFamily: Fonts.family.black, fontSize: 11, color: on ? colors.ink : colors.inkFaint }}>{m.days}d</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Icon name="shield" size={24} color={colors.skyInk} />
+            <Text style={{ flex: 1, fontFamily: Fonts.family.bold, fontSize: 14.5, lineHeight: 20, color: colors.inkSoft }}>
+              {freezes === 0 ? 'A streak freeze covers a day you miss.'
+                : freezes === 1 ? 'One freeze ready. It covers a day you miss.'
+                  : `${freezes} freezes ready. Each covers a day you miss.`}
+            </Text>
+            <PPButton label="Get a freeze" size="sm" variant="sky" onPress={() => go('shop')} />
           </View>
         </View>
-      </ScrollFit>
-    </View>
+
+        <Card pad={isTablet ? 20 : 12} style={{ flex: 1, gap: 4 }}>
+          <Text accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: 17, color: colors.ink, marginLeft: 6 }}>{MONTHS[now.getMonth()]}</Text>
+          <View style={{ flexDirection: 'row' }}>
+            {DOW.map((d, i) => (
+              <Text key={i} style={{ flex: 1, textAlign: 'center', fontFamily: Fonts.family.heavy, fontSize: 12.5, color: colors.inkSoft }}>{d}</Text>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {cells.map((c, i) => (
+              <View key={i} style={{ width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 2 }}>
+                {c && (
+                  <View accessible accessibilityLabel={`${MONTHS[now.getMonth()]} ${c.day}${c.active ? ', practised' : ''}`} style={{
+                    width: cell, height: cell, borderRadius: cell / 2, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: c.active ? colors.streakDark : 'transparent',
+                    borderWidth: c.today ? 2.5 : 0, borderColor: c.active ? colors.gold : colors.streak,
+                  }}>
+                    <Text style={{ fontFamily: Fonts.family.heavy, fontSize: isTablet ? 16 : 13, color: c.active ? '#fff' : colors.inkSoft }}>{c.day}</Text>
+                  </View>
+                )}
+              </View>
+            ))}
+          </View>
+        </Card>
+      </View>
+
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 20, width: '100%', maxWidth: 1000, alignSelf: 'center' }}>
+        {MILESTONES.map((m, i) => {
+          const on = earned.has(m.days);
+          const size = isTablet ? 76 : 54;
+          return (
+            <View key={m.days} accessible accessibilityLabel={`${m.name}, ${m.days} days, ${on ? 'earned' : 'not earned yet'}`} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+              <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2.5, borderColor: on ? BADGE[i].color : colors.line, backgroundColor: on ? colors.selGold : colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={BADGE[i].icon} size={size * 0.52} color={on ? BADGE[i].color : colors.inkFaint} />
+              </View>
+              <Text numberOfLines={1} style={{ fontFamily: Fonts.family.heavy, fontSize: isTablet ? 15 : 12.5, color: on ? colors.ink : colors.inkSoft }}>{m.name}</Text>
+              <Text style={{ fontFamily: Fonts.family.bold, fontSize: isTablet ? 14 : 12, color: colors.inkSoft }}>{m.days} days</Text>
+            </View>
+          );
+        })}
+      </View>
+    </Screen>
   );
 }

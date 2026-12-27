@@ -60,7 +60,7 @@ describe('circle of fifths', () => {
   });
   it('key signature text names the accidentals', () => {
     expect(cofSigText(COF_KEYS[0])).toBe('No sharps or flats');
-    expect(cofSigText(COF_KEYS[1])).toBe('1 sharp · F♯');
-    expect(cofSigText(COF_KEYS[2])).toBe('2 sharps · F♯ C♯');
+    expect(cofSigText(COF_KEYS[1])).toBe('1 sharp: F♯');
+    expect(cofSigText(COF_KEYS[2])).toBe('2 sharps: F♯ C♯');
   });
 });

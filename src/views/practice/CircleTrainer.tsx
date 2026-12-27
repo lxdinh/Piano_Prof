@@ -1,17 +1,19 @@
-// Piano Professor — Circle of Fifths trainer (learn mode).
-// SVG wheel: outer ring = major keys, inner ring = relative minors.
-// Tap a wedge to hear the key; IV/V neighbours highlight.
+// Piano Professor — Circle of fifths trainer.
+// SVG wheel: outer ring = major keys, inner ring = their relative minors. Tap a
+// wedge to hear the key; its two neighbours are the chords that go with it.
 import React, { useState } from 'react';
-import { View, Text } from 'react-native';
+import { View, Text, ScrollView, LayoutChangeEvent } from 'react-native';
 import Svg, { Path, Text as SvgText, Circle } from 'react-native-svg';
-import { useAppTheme } from '../../theme/AppTheme';
-import { Fonts } from '../../theme/tokens';
-import FitBox from '../../ui/FitBox';
-import PPButton from '../../ui/PPButton';
-import {
-  COF_KEYS, cofSigText, majTriad, minTriad, majScaleMidi,
-} from '../../data/theory';
+
 import * as pianoEngine from '../../audio/pianoEngine';
+import {
+  COF_KEYS, cofSigText, majTriad, minTriad, majScaleMidi, minScaleMidi,
+} from '../../data/theory';
+import { useAppTheme } from '../../theme/AppTheme';
+import { useStage } from '../../theme/responsive';
+import { Fonts } from '../../theme/tokens';
+import Icon from '../../ui/Icon';
+import PPButton from '../../ui/PPButton';
 
 const pol = (cx: number, cy: number, r: number, deg: number): [number, number] => {
   const a = ((deg - 90) * Math.PI) / 180;
@@ -24,88 +26,87 @@ function annular(cx: number, cy: number, ri: number, ro: number, a0: number, a1:
   return `M${x0} ${y0} A${ro} ${ro} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${ri} ${ri} 0 0 0 ${x3} ${y3} Z`;
 }
 
+type Ring = 'maj' | 'min';
+
 export default function CircleTrainer() {
   const { colors } = useAppTheme();
-  const [sel, setSel] = useState<number>(0);
-  const [mode, setMode] = useState<'maj' | 'min'>('maj');
-  const size = 380;
-  const cx = size / 2; const cy = size / 2;
-  const RO = size * 0.477; const R1 = size * 0.30; const RI = size * 0.172;
+  const { isTablet } = useStage();
+  const [sel, setSel] = useState(0);
+  const [ring, setRing] = useState<Ring>('maj');
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  // The wheel takes the height there is; shrinking the whole panel to fit
+  // instead left 8-point text on a phone.
+  const size = Math.min(box.h, box.w * 0.5, 560);
+  const c = size / 2;
+  const RO = size * 0.49; const R1 = size * 0.315; const RI = size * 0.165;
+
   const k = COF_KEYS[sel];
+  const major = ring === 'maj';
+  const name = (i: number, r: Ring = ring) => (r === 'maj' ? COF_KEYS[i].maj : COF_KEYS[i].min);
+  const triad = (i: number, r: Ring = ring) => (r === 'maj' ? majTriad(COF_KEYS[i].root) : minTriad(COF_KEYS[i].minRoot));
+  const hear = (i: number, r: Ring = ring) => { pianoEngine.playChord(triad(i, r), 60).catch(() => {}); };
+  const pick = (i: number, r: Ring) => { setSel(i); setRing(r); hear(i, r); };
+  // One step back and one step on: IV and V, the chords most songs need.
+  const friends = [sel, (sel + 11) % 12, (sel + 1) % 12];
+  const scale = major ? k.scale : [...k.scale.slice(5), ...k.scale.slice(0, 5)];
 
-  const pick = (i: number, ring: 'maj' | 'min') => {
-    setSel(i); setMode(ring);
-    const key = COF_KEYS[i];
-    pianoEngine.playChord(ring === 'maj' ? majTriad(key.root) : minTriad(key.minRoot), 60).catch(() => {});
-  };
-
-  const fillFor = (i: number, ring: 'maj' | 'min') => {
-    const isSel = sel === i;
-    if (ring === 'maj') {
-      if (isSel && mode === 'maj') return { f: '#58CC02', s: '#46A302', c: '#fff' };
-      if (i === (sel + 1) % 12) return { f: 'rgba(245,184,0,.24)', s: '#F5B800', c: colors.ink };
-      if (i === (sel + 11) % 12) return { f: 'rgba(91,184,227,.24)', s: '#5BB8E3', c: colors.ink };
-      return { f: colors.surface, s: colors.line, c: colors.ink };
-    }
-    if (isSel && mode === 'min') return { f: '#8B5CF6', s: '#6D28D9', c: '#fff' };
-    if (isSel) return { f: 'rgba(139,92,246,.22)', s: '#8B5CF6', c: colors.ink };
-    return { f: colors.surface2, s: colors.line, c: colors.inkSoft };
+  const fill = (i: number, r: Ring) => {
+    if (r === ring && i === sel) return { f: major ? '#58CC02' : '#8B5CF6', c: major ? '#1F3300' : '#ffffff' };
+    if (r === ring && friends.includes(i)) return { f: colors.selGold, c: colors.ink };
+    return r === 'maj' ? { f: colors.surface, c: colors.ink } : { f: colors.surface2, c: colors.inkSoft };
   };
 
   return (
-    // Fixed 2-up layout scaled to fit the Practice body — never scrolls.
-    <FitBox design={{ w: 724, h: 400 }}>
-      <View style={{ flex: 1, flexDirection: 'row', gap: 20, alignItems: 'center', justifyContent: 'center' }}>
-        {/* wheel */}
-        <Svg width={size} height={size}>
-          {COF_KEYS.map((key, i) => {
-            const a0 = i * 30 - 15; const a1 = i * 30 + 15;
-            const oMid = (RO + R1) / 2; const iMid = (R1 + RI) / 2;
-            const [olx, oly] = pol(cx, cy, oMid, i * 30);
-            const [ilx, ily] = pol(cx, cy, iMid, i * 30);
-            const fo = fillFor(i, 'maj'); const fi = fillFor(i, 'min');
-            return (
-              <React.Fragment key={key.maj}>
-                <Path d={annular(cx, cy, R1, RO, a0, a1)} fill={fo.f} stroke={fo.s} strokeWidth={2} onPress={() => pick(i, 'maj')} />
-                <Path d={annular(cx, cy, RI, R1, a0, a1)} fill={fi.f} stroke={fi.s} strokeWidth={2} onPress={() => pick(i, 'min')} />
-                <SvgText x={olx} y={oly + 7} fontSize={20} fontWeight="900" fill={fo.c} textAnchor="middle" onPress={() => pick(i, 'maj')}>{key.maj}</SvgText>
-                <SvgText x={ilx} y={ily + 5} fontSize={13} fontWeight="800" fill={fi.c} textAnchor="middle" onPress={() => pick(i, 'min')}>{key.min}</SvgText>
-              </React.Fragment>
-            );
-          })}
-          <Circle cx={cx} cy={cy} r={RI - 6} fill={colors.surface} stroke={colors.line} strokeWidth={2} />
-          <SvgText x={cx} y={cy - 4} fontSize={22} fontWeight="900" fill={colors.ink} textAnchor="middle">{mode === 'maj' ? k.maj : k.min}</SvgText>
-          <SvgText x={cx} y={cy + 16} fontSize={11} fontWeight="800" fill={colors.inkFaint} textAnchor="middle">{mode === 'maj' ? 'major' : 'minor'}</SvgText>
-        </Svg>
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: isTablet ? 50 : 22 }}
+      onLayout={(e: LayoutChangeEvent) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+      {size > 0 && (
+        <>
+          <Svg width={size} height={size}>
+            {COF_KEYS.map((key, i) => (['maj', 'min'] as Ring[]).map((r) => {
+              const f = fill(i, r);
+              const [inner, outer] = r === 'maj' ? [R1, RO] : [RI, R1];
+              const [x, y] = pol(c, c, (inner + outer) / 2, i * 30);
+              const fs = size * (r === 'maj' ? 0.062 : 0.045);
+              return (
+                <React.Fragment key={key[r]}>
+                  <Path d={annular(c, c, inner, outer, i * 30 - 15, i * 30 + 15)} fill={f.f} stroke={colors.line} strokeWidth={2} onPress={() => pick(i, r)} />
+                  <SvgText x={x} y={y + fs * 0.35} fontSize={fs} fontFamily={Fonts.family.black} fill={f.c} textAnchor="middle" onPress={() => pick(i, r)}>{key[r]}</SvgText>
+                </React.Fragment>
+              );
+            }))}
+            <Circle cx={c} cy={c} r={RI} fill={colors.surface} stroke={colors.line} strokeWidth={2} />
+            <SvgText x={c} y={c + size * 0.03} fontSize={size * 0.085} fontFamily={Fonts.family.black} fill={colors.ink} textAnchor="middle">{name(sel)}</SvgText>
+          </Svg>
 
-        {/* detail card */}
-        <View style={{ width: 300, gap: 10 }}>
-          <View style={{ backgroundColor: colors.surface, borderRadius: 18, borderWidth: 2, borderColor: colors.line, padding: 16, gap: 8 }}>
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>
-              {k.maj} major {mode === 'min' ? `· ${k.min}` : ''}
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1, width: isTablet ? 440 : 360 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: isTablet ? 16 : 8 }}>
+            <Text accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 38 : 25, lineHeight: isTablet ? 46 : 31, color: colors.ink }}>
+              {major ? `${k.maj} major` : `${k.min.replace('m', '')} minor`}
             </Text>
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft }}>{cofSigText(k)}</Text>
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkFaint }}>Relative minor: {k.min}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-              {k.scale.map((n, i) => (
-                <View key={i} style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, backgroundColor: i === 0 ? colors.green : colors.surface2 }}>
-                  <Text style={{ fontFamily: Fonts.family.black, fontSize: 13, color: i === 0 ? '#fff' : colors.ink }}>{n}</Text>
+            <Text style={{ fontFamily: Fonts.family.bold, fontSize: isTablet ? 18 : 14.5, lineHeight: isTablet ? 26 : 20, color: colors.inkSoft }}>
+              {cofSigText(k)}. Shares its notes with {major ? `${k.min.replace('m', '')} minor` : `${k.maj} major`}.
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {scale.map((n, i) => (
+                <View key={n} style={{ minWidth: isTablet ? 48 : 38, alignItems: 'center', paddingVertical: 5, paddingHorizontal: 8, borderRadius: 11, backgroundColor: i === 0 ? fill(sel, ring).f : colors.surface, borderWidth: 2, borderColor: i === 0 ? 'transparent' : colors.line }}>
+                  <Text style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 18 : 15, color: i === 0 ? fill(sel, ring).c : colors.ink }}>{n}</Text>
                 </View>
               ))}
             </View>
-          </View>
-
-          <View style={{ backgroundColor: colors.surface, borderRadius: 18, borderWidth: 2, borderColor: colors.line, padding: 16, gap: 10 }}>
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 13, color: colors.inkFaint, textTransform: 'uppercase' }}>Song-builder neighbours</Text>
+            <PPButton
+              label="Play the scale" size="sm" variant="white" icon={<Icon name="play" size={14} color="#2E84AD" />} style={{ alignSelf: 'flex-start' }}
+              onPress={() => { pianoEngine.playSequence(major ? majScaleMidi(k.root) : minScaleMidi(k.minRoot), 180).catch(() => {}); }}
+            />
+            <Text style={{ fontFamily: Fonts.family.bold, fontSize: isTablet ? 18 : 14.5, lineHeight: isTablet ? 26 : 20, color: colors.inkSoft }}>
+              These three chords carry hundreds of songs:
+            </Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <PPButton label={`I · ${k.maj}`} size="sm" variant="green" onPress={() => pianoEngine.playChord(majTriad(k.root), 60).catch(() => {})} />
-              <PPButton label={`IV · ${COF_KEYS[(sel + 11) % 12].maj}`} size="sm" variant="sky" onPress={() => pianoEngine.playChord(majTriad(COF_KEYS[(sel + 11) % 12].root), 60).catch(() => {})} />
-              <PPButton label={`V · ${COF_KEYS[(sel + 1) % 12].maj}`} size="sm" variant="gold" onPress={() => pianoEngine.playChord(majTriad(COF_KEYS[(sel + 1) % 12].root), 60).catch(() => {})} />
+              {friends.map((i, n) => (
+                <PPButton key={name(i)} label={name(i)} size="sm" variant={n === 0 ? 'green' : 'gold'} onPress={() => hear(i)} />
+              ))}
             </View>
-            <PPButton label="Play scale" size="sm" variant="white" onPress={() => pianoEngine.playSequence(majScaleMidi(k.root), 180).catch(() => {})} />
-          </View>
-        </View>
-      </View>
-    </FitBox>
+          </ScrollView>
+        </>
+      )}
+    </View>
   );
 }

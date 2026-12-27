@@ -24,3 +24,12 @@ export function hexToRgb(hex: string): [number, number, number] {
 /** The theme's colour for one key: neighbours step through the palette. */
 export const ledThemeColor = (theme: LedTheme, midi: number): string =>
   theme.colors[((midi % theme.colors.length) + theme.colors.length) % theme.colors.length];
+
+/** Black or white, whichever reads better on this colour. */
+export function inkOn(hex: string): string {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#2D2A26' : '#ffffff';
+}

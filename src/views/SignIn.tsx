@@ -1,102 +1,93 @@
-// Piano Professor — Sign in / Create account. Email + password, plus Google &
-// Apple (real OAuth once Firebase is wired; simulated locally today).
-import React, { useState } from 'react';
+// Piano Professor — sign in / create account, by email.
+//
+// There are no Google or Apple buttons: neither backend can do that handshake
+// yet (see signInProvider in src/account). They used to sign everyone in as the
+// same invented "Google User".
+import React, { useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { useAppTheme } from '../theme/AppTheme';
 import { useAccount } from '../account/AccountProvider';
 import { useRouter } from '../nav/Router';
+import { useStage } from '../theme/responsive';
 import { Fonts } from '../theme/tokens';
-import Icon from '../ui/Icon';
+import Maestro from '../ui/Maestro';
 import PPButton from '../ui/PPButton';
-import ScrollFit from '../ui/ScrollFit';
+import Screen from '../ui/Screen';
 
 export default function SignIn() {
   const { colors } = useAppTheme();
-  const { signUp, signIn, signInProvider } = useAccount();
+  const { signUp, signIn } = useAccount();
   const { params, back, toast } = useRouter();
-  const insets = useSafeAreaInsets();
+  const { isTablet } = useStage();
 
-  const [mode, setMode] = useState<'signin' | 'signup'>(params.mode === 'signup' ? 'signup' : 'signin');
+  const [isSignup, setSignup] = useState(params.mode === 'signup');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const isSignup = mode === 'signup';
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const action = isSignup ? 'Create account' : 'Sign in';
+  const ready = email.trim() !== '' && password !== '';
 
   const submit = async () => {
+    if (!ready || busy) return;
     setError(''); setBusy(true);
-    const res = isSignup ? await signUp(email, password, name) : await signIn(email, password);
-    setBusy(false);
-    if (res.ok) { toast(isSignup ? 'Account created — progress is syncing ☁️' : 'Welcome back — progress restored'); back(); }
-    else setError(res.error ?? 'Something went wrong.');
+    try {
+      const res = isSignup ? await signUp(email, password, name) : await signIn(email, password);
+      if (res.ok) { toast(isSignup ? 'Account created' : 'Signed in'); back(); return; }
+      setError(res.error ?? 'That didn’t work. Check your email and password, then try again.');
+    } catch {
+      setError('No connection. Check your internet and try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const provider = async (p: 'google' | 'apple') => {
-    setBusy(true);
-    const res = await signInProvider(p);
-    setBusy(false);
-    if (res.ok) { toast('Signed in — progress is syncing ☁️'); back(); }
-    else setError(res.error ?? 'Sign-in failed.');
-  };
-
-  const field = (value: string, set: (v: string) => void, placeholder: string, opts?: { secure?: boolean; email?: boolean }) => (
-    <TextInput
-      value={value} onChangeText={(t) => { set(t); setError(''); }}
-      placeholder={placeholder} placeholderTextColor={colors.inkFaint}
-      secureTextEntry={opts?.secure} autoCapitalize={opts?.email ? 'none' : 'words'}
-      keyboardType={opts?.email ? 'email-address' : 'default'} autoCorrect={false}
-      style={{ borderWidth: 2.5, borderColor: colors.line, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16, fontFamily: Fonts.family.bold, fontSize: 16, color: colors.ink, backgroundColor: colors.surface }}
-    />
-  );
-
-  const ProviderButton = ({ p, label }: { p: 'google' | 'apple'; label: string }) => (
-    <Pressable onPress={() => provider(p)} disabled={busy}
-      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 13, borderRadius: 14, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.surface }}>
-      <Text style={{ fontSize: 18 }}>{p === 'google' ? '🇬' : ''}</Text>
-      <Text style={{ fontFamily: Fonts.family.black, fontSize: 15, color: colors.ink }}>{label}</Text>
-    </Pressable>
-  );
+  const input = {
+    borderWidth: 2.5, borderColor: colors.line, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 16,
+    fontFamily: Fonts.family.bold, fontSize: 16, color: colors.ink, backgroundColor: colors.surface,
+  } as const;
+  const change = (set: (v: string) => void) => (v: string) => { set(v); setError(''); };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <Pressable onPress={back} style={{ padding: 14, alignSelf: 'flex-start' }}>
-        <Icon name="chevronLeft" size={28} color={colors.ink} />
-      </Pressable>
-      <ScrollFit pad={26}>
-        <View style={{ width: 400, maxWidth: '100%', gap: 12 }}>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 28, color: colors.ink, textAlign: 'center' }}>
-            {isSignup ? 'Create account' : 'Welcome back'}
-          </Text>
-
-          {isSignup && field(name, setName, 'Your name')}
-          {field(email, setEmail, 'Email', { email: true })}
-          {field(password, setPassword, 'Password', { secure: true })}
-
-          {error ? <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.error, textAlign: 'center' }}>{error}</Text> : null}
-
-          <PPButton
-            label={busy ? '' : isSignup ? 'Create account' : 'Sign in'} size="lg" variant="green" full disabled={busy}
-            icon={busy ? <ActivityIndicator color="#fff" /> : undefined}
-            onPress={submit}
+    <Screen title={isSignup ? 'Create account' : 'Welcome back'}>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: isTablet ? 70 : 34 }}>
+        <Maestro mood={isSignup ? 'wow' : 'cool'} size={isTablet ? 240 : 150} bg={colors.selSky} float />
+        <View style={{ flex: 1, maxWidth: 440, gap: isTablet ? 14 : 9 }}>
+          {isSignup && (
+            <TextInput
+              value={name} onChangeText={change(setName)} placeholder="Your name" accessibilityLabel="Your name"
+              placeholderTextColor={colors.inkFaint} autoCapitalize="words" autoCorrect={false} textContentType="name"
+              returnKeyType="next" onSubmitEditing={() => emailRef.current?.focus()} blurOnSubmit={false} style={input}
+            />
+          )}
+          <TextInput
+            ref={emailRef} value={email} onChangeText={change(setEmail)} placeholder="Email" accessibilityLabel="Email"
+            placeholderTextColor={colors.inkFaint} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
+            autoComplete="email" textContentType="emailAddress"
+            returnKeyType="next" onSubmitEditing={() => passwordRef.current?.focus()} blurOnSubmit={false} style={input}
           />
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 4 }}>
-            <View style={{ flex: 1, height: 1.5, backgroundColor: colors.line }} />
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkFaint }}>OR</Text>
-            <View style={{ flex: 1, height: 1.5, backgroundColor: colors.line }} />
-          </View>
-          <ProviderButton p="google" label="Continue with Google" />
-          <ProviderButton p="apple" label="Continue with Apple" />
-
-          <Pressable onPress={() => { setMode(isSignup ? 'signin' : 'signup'); setError(''); }} style={{ paddingVertical: 8 }}>
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.skyDeep, textAlign: 'center' }}>
-              {isSignup ? 'Already have an account? Sign in' : 'New here? Create an account'}
+          <TextInput
+            ref={passwordRef} value={password} onChangeText={change(setPassword)} accessibilityLabel="Password"
+            placeholder={isSignup ? 'Password (6 characters or more)' : 'Password'} placeholderTextColor={colors.inkFaint}
+            secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType={isSignup ? 'newPassword' : 'password'}
+            returnKeyType="go" onSubmitEditing={() => { void submit(); }} style={input}
+          />
+          {error ? <Text accessibilityLiveRegion="polite" style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.errorInk }}>{error}</Text> : null}
+          <PPButton
+            label={busy ? 'One moment…' : action} size="md" variant="green" full disabled={busy || !ready}
+            icon={busy ? <ActivityIndicator color="#fff" /> : undefined} onPress={() => { void submit(); }}
+          />
+          <Pressable onPress={() => { setSignup(!isSignup); setError(''); }} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 6 }}>
+            <Text style={{ fontFamily: Fonts.family.black, fontSize: 15, color: colors.skyInk }}>
+              {isSignup ? 'I already have an account' : 'I’m new here'}
             </Text>
           </Pressable>
         </View>
-      </ScrollFit>
-    </View>
+      </View>
+    </Screen>
   );
 }

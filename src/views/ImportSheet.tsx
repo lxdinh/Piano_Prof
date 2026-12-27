@@ -10,7 +10,6 @@
 // (see src/omr/importFile.ts).
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, Image } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '../theme/AppTheme';
 import { useRouter } from '../nav/Router';
@@ -20,6 +19,7 @@ import Icon, { IconName } from '../ui/Icon';
 import Maestro from '../ui/Maestro';
 import PPButton from '../ui/PPButton';
 import ScrollFit from '../ui/ScrollFit';
+import { ScreenHeader } from '../ui/Screen';
 import { useT } from '../i18n/useT';
 import { OmrError, OmrNotConfiguredError, OmrProgress, runOmrScore } from '../omr/omrClient';
 import { PickedImage, capturePhoto, pickPagesFromLibrary, pickPdf, pickScoreFile } from '../omr/pickImage';
@@ -81,15 +81,15 @@ export function titleFromXml(xml: string): string | null {
 function PickCard({ icon, title, sub, onPress }: { icon: IconName; title: string; sub: string; onPress: () => void }) {
   const { colors } = useAppTheme();
   return (
-    <Pressable onPress={onPress} style={{
-      flex: 1, maxWidth: 240, alignItems: 'center', gap: 8, paddingVertical: 22, borderRadius: 22,
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} style={{
+      flex: 1, maxWidth: 260, alignItems: 'center', gap: 8, paddingVertical: 22, paddingHorizontal: 10, borderRadius: 22,
       backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.line, borderBottomWidth: 6,
     }}>
       <View style={{ width: 60, height: 60, borderRadius: 18, backgroundColor: colors.selSky, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={30} color={colors.skyDeep} />
+        <Icon name={icon} size={30} color={colors.skyInk} />
       </View>
-      <Text style={{ fontFamily: Fonts.family.black, fontSize: 18, color: colors.ink }}>{title}</Text>
-      <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft, textAlign: 'center', paddingHorizontal: 14 }}>{sub}</Text>
+      <Text style={{ fontFamily: Fonts.family.black, fontSize: 17, color: colors.ink, textAlign: 'center' }}>{title}</Text>
+      <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft, textAlign: 'center', paddingHorizontal: 4 }}>{sub}</Text>
     </Pressable>
   );
 }
@@ -97,7 +97,7 @@ function PickCard({ icon, title, sub, onPress }: { icon: IconName; title: string
 function Pill({ label, bg, fg }: { label: string; bg: string; fg: string }) {
   return (
     <View style={{ paddingVertical: 2, paddingHorizontal: 9, borderRadius: 999, backgroundColor: bg }}>
-      <Text style={{ fontFamily: Fonts.family.black, fontSize: 11, color: fg, letterSpacing: 0.6 }}>{label}</Text>
+      <Text style={{ fontFamily: Fonts.family.black, fontSize: 13, color: fg }}>{label}</Text>
     </View>
   );
 }
@@ -124,7 +124,7 @@ function RowButton({ label, disabled, onPress, children }: {
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} hitSlop={6}
-      style={{ width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.3 : 1 }}
+      style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.3 : 1 }}
     >
       {children}
     </Pressable>
@@ -144,7 +144,7 @@ function PageRow({ page, index, count, onRemove, onMove }: {
     }}>
       {isPdf ? (
         <View style={{ width: 40, height: 50, borderRadius: 8, backgroundColor: colors.selSky, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="book" size={22} color={colors.skyDeep} />
+          <Icon name="book" size={22} color={colors.skyInk} />
         </View>
       ) : (
         <Image
@@ -154,7 +154,7 @@ function PageRow({ page, index, count, onRemove, onMove }: {
       )}
       <View style={{ flex: 1, gap: 1 }}>
         <Text style={{ fontFamily: Fonts.family.black, fontSize: 15, color: colors.ink }}>{tr('import.page', { n: index + 1 })}</Text>
-        <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 11, color: colors.inkFaint }}>{page.fileName}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }}>{page.fileName}</Text>
       </View>
       <RowButton label={tr('import.moveUp', { n: index + 1 })} disabled={index === 0} onPress={() => onMove(-1)}>
         <View style={{ transform: [{ rotate: '180deg' }] }}>
@@ -165,7 +165,7 @@ function PageRow({ page, index, count, onRemove, onMove }: {
         <Icon name="chevronDown" size={20} color={colors.inkSoft} />
       </RowButton>
       <RowButton label={tr('import.remove')} onPress={onRemove}>
-        <Icon name="close" size={18} color={colors.error} />
+        <Icon name="close" size={18} color={colors.errorInk} />
       </RowButton>
     </View>
   );
@@ -201,9 +201,9 @@ function Detected({ result, onPlay, onReview, onLearn, onAnother }: {
           </Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft }}>{summary}</Text>
-            {isDemo && <Pill label="Demo" bg={colors.selGold} fg={colors.goldDeep} />}
+            {isDemo && <Pill label="Demo" bg={colors.selGold} fg={colors.goldInk} />}
           </View>
-          <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkFaint }}>{song.title}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft }}>{song.title}</Text>
         </View>
       </View>
 
@@ -211,7 +211,7 @@ function Detected({ result, onPlay, onReview, onLearn, onAnother }: {
         // The repeating progression, once — that is the shape a learner hears.
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
           {loop.labels.map((l, i) => <Chip key={`${l}-${i}`} label={l} accent />)}
-          <Pill label={`×${loop.repeats}`} bg={colors.selGreen} fg={colors.greenDark} />
+          <Pill label={`×${loop.repeats}`} bg={colors.selGreen} fg={colors.greenInk} />
         </View>
       )}
 
@@ -234,9 +234,8 @@ function Detected({ result, onPlay, onReview, onLearn, onAnother }: {
 
 export default function ImportSheet() {
   const { colors } = useAppTheme();
-  const { go, back, toast } = useRouter();
+  const { go, toast } = useRouter();
   const { isTablet } = useStage();
-  const insets = useSafeAreaInsets();
   const tr = useT();
 
   const [phase, setPhase] = useState<Phase>('pick');
@@ -365,40 +364,31 @@ export default function ImportSheet() {
     : tr('import.pageProgress', { x: progress.page, y: progress.pageCount });
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back" style={{ padding: 14, alignSelf: 'flex-start' }}>
-        <Icon name="chevronLeft" size={28} color={colors.ink} />
-      </Pressable>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScreenHeader
+        title={phase === 'pick' ? tr('import.title') : undefined}
+        sub={phase === 'pick' && pages.length === 0 ? tr('import.subtitle') : undefined}
+      />
 
-      <ScrollFit pad={22} style={{ gap: 12 }}>
+      <ScrollFit pad={isTablet ? 22 : 14} style={{ gap: 12 }}>
         {phase === 'pick' && pages.length === 0 && (
-          <>
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 28, color: colors.ink }}>{tr('import.title')}</Text>
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 15, color: colors.inkSoft }}>
-              {tr('import.subtitle')}
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 16, marginTop: 4, alignSelf: 'stretch', justifyContent: 'center' }}>
-              <PickCard icon="camera" title={tr('import.photo')} sub={tr('import.photoSub')} onPress={addPhoto} />
-              <PickCard icon="image" title={tr('import.upload')} sub={tr('import.uploadSub')} onPress={addLibrary} />
-              <PickCard icon="book" title={tr('import.file')} sub={tr('import.fileSub')} onPress={() => { void importFile(); }} />
-            </View>
-            <PPButton
-              label={tr('import.pdf')} size="sm" variant="ghost" onPress={addPdf}
-              icon={<Icon name="book" size={16} color={colors.inkSoft} />}
-            />
-          </>
+          // One tile per kind of thing you might have. "Upload PDF / image"
+          // used to open the photo library, where a PDF can't be found.
+          <View style={{ flexDirection: 'row', gap: 14, alignSelf: 'stretch', justifyContent: 'center' }}>
+            <PickCard icon="camera" title={tr('import.photo')} sub={tr('import.photoSub')} onPress={addPhoto} />
+            <PickCard icon="image" title={tr('import.library')} sub={tr('import.librarySub')} onPress={addLibrary} />
+            <PickCard icon="book" title={tr('import.pdf')} sub={tr('import.pdfSub')} onPress={addPdf} />
+            <PickCard icon="music" title={tr('import.file')} sub={tr('import.fileSub')} onPress={() => { void importFile(); }} />
+          </View>
         )}
 
         {phase === 'pick' && pages.length > 0 && (
           <View style={{ width: '100%', gap: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>{tr('import.title')}</Text>
-              {pages.length > 1 && (
-                <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkFaint }}>
-                  {tr('import.pages', { n: pages.length })}
-                </Text>
-              )}
-            </View>
+            {pages.length > 1 && (
+              <Text style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.ink }}>
+                {tr('import.pages', { n: pages.length })}
+              </Text>
+            )}
             <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
               <View style={{
                 flex: 1, gap: 6, padding: 8, borderRadius: 18,
@@ -437,7 +427,7 @@ export default function ImportSheet() {
           <>
             <Maestro mood="idea" size={isTablet ? 150 : 120} bg={colors.surface2} float />
             <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>{tr('import.reading')}</Text>
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkFaint }}>{progressLine}</Text>
+            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft }}>{progressLine}</Text>
           </>
         )}
 
