@@ -10,7 +10,7 @@
 // beat index changes, and an LED diff (newly sounding → ledSet, ended →
 // ledOffMany) so the strip is only told about changes.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, GestureResponderEvent, LayoutChangeEvent } from 'react-native';
+import { View, Text, GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Rect, Line } from 'react-native-svg';
 
@@ -22,6 +22,7 @@ import { Fonts } from '../theme/tokens';
 import { handColor, rgbCss } from '../theme/handColors';
 import Icon from '../ui/Icon';
 import PPButton from '../ui/PPButton';
+import { IconButton, ScreenHeader } from '../ui/Screen';
 import Piano from '../ui/Piano';
 import { useHardware } from '../state/HardwareProvider';
 import { midiToNote, LED_LOW_MIDI, LED_HIGH_MIDI } from '../lesson1/data';
@@ -246,9 +247,7 @@ export default function SongPlayer() {
   if (!song) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-        <Pressable onPress={back} style={{ padding: 14, alignSelf: 'flex-start' }}>
-          <Icon name="chevronLeft" size={28} color={colors.ink} />
-        </Pressable>
+        <ScreenHeader />
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 }}>
           <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>{tr('player.notFound')}</Text>
           <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft, textAlign: 'center' }}>
@@ -265,9 +264,7 @@ export default function SongPlayer() {
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       {/* ── top bar: back · title / key · bpm · legend · seek ── */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: PAD, paddingVertical: 6 }}>
-        <Pressable onPress={back} hitSlop={10} style={{ padding: 4 }}>
-          <Icon name="chevronLeft" size={26} color={colors.ink} />
-        </Pressable>
+        <IconButton icon="chevronLeft" label="Back" onPress={back} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontFamily: Fonts.family.black, fontSize: 18, color: colors.ink }}>{song.title}</Text>
           <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkSoft }}>
@@ -276,9 +273,9 @@ export default function SongPlayer() {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: RH_CSS }} />
-          <Text style={{ fontFamily: Fonts.family.bold, fontSize: 11, color: colors.inkFaint }}>RH</Text>
+          <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkSoft }}>Right hand</Text>
           <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: LH_CSS, marginLeft: 6 }} />
-          <Text style={{ fontFamily: Fonts.family.bold, fontSize: 11, color: colors.inkFaint }}>LH</Text>
+          <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkSoft }}>Left hand</Text>
         </View>
         <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkSoft, width: 36, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
           {fmt(time)}

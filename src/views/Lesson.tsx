@@ -11,17 +11,21 @@ import { useAppTheme } from '../theme/AppTheme';
 import { useApp } from '../state/AppState';
 import { useRouter } from '../nav/Router';
 import { useStage } from '../theme/responsive';
+import { useT } from '../i18n/useT';
 import { Fonts } from '../theme/tokens';
-import Icon from '../ui/Icon';
+import Icon, { IconName } from '../ui/Icon';
 import Maestro from '../ui/Maestro';
 import PPButton from '../ui/PPButton';
 import Piano from '../ui/Piano';
 import PopupCard from '../ui/PopupCard';
-import { Segmented } from '../ui/atoms';
+import { Segmented, StatChip } from '../ui/atoms';
+import { IconButton } from '../ui/Screen';
+import GlyphIcon, { GlyphName } from '../ui/GlyphIcon';
 import { LESSON_1, Lesson1, SongConfig, noteToMidi, KEY_LOW_MIDI, KEY_HIGH_MIDI, SHOW_LYRICS } from '../lesson1/data';
+import { lessonFor } from '../data/lessonCatalog';
 import { HwStatus, SimulatorPiano, HwMode } from '../lesson1/hal';
 import { useHardware } from '../state/HardwareProvider';
-import { LessonEngine, EngineUI, Speech, Cues, LS_NS, SongCtl } from '../lesson1/engine';
+import { LessonEngine, EngineUI, Speech, Cues, SongCtl } from '../lesson1/engine';
 import * as pianoEngine from '../audio/pianoEngine';
 
 type Stage =
@@ -33,20 +37,47 @@ type Stage =
 
 const CARD_W = 104;
 
+/** What the learner did, counted from the lesson itself so it is always true. */
+function lessonFacts(lesson: Lesson1) {
+  const all = lesson.steps.flatMap((s) => s.segments);
+  const chords = new Set(all.flatMap((s) => (s.type === 'waitChord' || s.type === 'waitChordCount' ? [s.notes.join()] : [])));
+  const songs = new Set(all.flatMap((s) => (s.type === 'playAlong' ? [s.song] : [])));
+  return { parts: lesson.steps.length, chords: chords.size, songs: songs.size };
+}
+
+function SpeechButton({ icon, label, onPress, active }: {
+  icon: IconName; label: string; onPress: () => void; active?: boolean;
+}) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable
+      onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={{ top: 8, bottom: 8, left: 3, right: 3 }}
+      style={{
+        width: 38, height: 38, borderRadius: 19, borderWidth: 2, alignItems: 'center', justifyContent: 'center',
+        borderColor: active ? colors.streakDark : colors.line, backgroundColor: active ? colors.streak : colors.surface2,
+      }}
+    >
+      <Icon name={icon} size={17} color={active ? '#fff' : colors.inkSoft} />
+    </Pressable>
+  );
+}
+
 export default function Lesson() {
   const { colors } = useAppTheme();
   const { completeItem, loseHeart, activeProfile, premium } = useApp();
-  const { params, go, back } = useRouter();
+  const tr = useT();
+  const { params, go, back, reward } = useRouter();
   const { isTablet } = useStage();
   const insets = useSafeAreaInsets();
   const kbH = isTablet ? 300 : 168; // keyboard grows on the roomy tablet canvas
   const awardedRef = useRef(false);
-  const itemId: string = params.item?.id ?? 'e1'; // "Pop Chords I" — Lesson 1 default
+  const itemId: string = params.item?.id ?? 'k2'; // the first lesson
   // A generated song course arrives as params.lesson (see songLessonGenerator);
-  // without one this screen is Lesson 1. Each course resumes under its own key.
-  const lesson: Lesson1 = params.lesson ?? LESSON_1;
-  const custom = Boolean(params.lesson);
-  const resumeKey = custom ? `pp_course_${itemId}_step` : LS_NS + 'step';
+  // a Learn-tab card finds its own in the catalog. Each resumes under its own key.
+  const lesson: Lesson1 = params.lesson ?? lessonFor(itemId) ?? LESSON_1;
+  const resumeKey = `pp_course_${itemId}_step`;
+  const title: string = params.item ? tr.item(itemId, params.item.title) : 'Find Middle C';
+  const facts = lessonFacts(lesson);
 
   const [phase, setPhase] = useState<'start' | 'run' | 'complete'>('start');
   const [savedStep, setSavedStep] = useState(0);
@@ -228,7 +259,9 @@ export default function Lesson() {
     if (phase !== 'complete') { setStarsIn(0); return; }
     if (!awardedRef.current) {
       awardedRef.current = true;
-      completeItem(itemId, 3, completeXp); // Lesson 1 is heart-safe → 3 stars
+      completeItem(itemId, 3, completeXp);
+      reward('gems', 3); // one per star, as applyCompletion pays
+      // every part has to be played right to get here → 3 stars
     }
     const ts = [0, 1, 2].map((i) => setTimeout(() => { setStarsIn(i + 1); Cues.star(i); }, 500 + i * 360));
     return () => ts.forEach(clearTimeout);
@@ -259,42 +292,40 @@ export default function Lesson() {
   }, [premium, phase, hearts, go]);
 
   const pillColor = isSim || status.state === 'connected' ? colors.green : status.state === 'connecting' ? colors.gold : colors.streak;
-  const pillLabel = isSim ? 'Simulator' : status.state === 'connected' ? (status.detail || 'Connected') : status.state === 'connecting' ? 'Connecting…' : 'Not connected';
+  const pillLabel = isSim ? 'Screen keys' : status.state === 'connected' ? (status.detail || 'Connected') : status.state === 'connecting' ? 'Connecting…' : 'Not connected';
+  // Waiting for notes from a piano that is not there would leave the lesson
+  // stuck on its first question.
+  const ready = isSim || status.state === 'connected';
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       {/* ── topbar ── */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8 }}>
-        <Pressable onPress={back} hitSlop={10}><Icon name="close" size={24} color={colors.inkFaint} /></Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 14, paddingVertical: 4 }}>
+        <IconButton icon="close" label="Leave lesson" onPress={back} size={24} color={colors.inkSoft} />
         <View style={{ flex: 1, flexDirection: 'row', gap: 5 }}>
           {lesson.steps.map((s, i) => {
             const fill = i < progressSt.step ? 1 : i === progressSt.step ? progressSt.seg / Math.max(1, progressSt.total) : 0;
             return (
-              <Pressable key={i} onPress={() => engineRef.current?.gotoStep(i)} style={{ flex: 1, height: 12, borderRadius: 999, backgroundColor: colors.line, overflow: 'hidden' }}>
+              <Pressable
+                key={i} onPress={() => engineRef.current?.gotoStep(i)} hitSlop={{ top: 16, bottom: 16 }}
+                accessibilityRole="button" accessibilityLabel={`Go to part ${i + 1}: ${s.title}`}
+                style={{ flex: 1, height: 12, borderRadius: 999, backgroundColor: colors.line, overflow: 'hidden' }}
+              >
                 <View style={{ width: `${Math.round(fill * 100)}%`, height: '100%', borderRadius: 999, backgroundColor: colors.green }} />
               </Pressable>
             );
           })}
         </View>
-        <Pressable onPress={() => engineRef.current?.skip()} hitSlop={8}><Icon name="play" size={18} color={colors.inkFaint} /></Pressable>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, borderWidth: 2, borderColor: 'rgba(0,0,0,0.06)' }}>
-          <Text style={{ fontSize: 14 }}>❤️</Text>
-          {/* Was hardcoded to "5", so it read full however many the learner had
-              actually spent — the one place hearts are supposed to be visible. */}
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: '#C81E1E' }}>
-            {premium ? '∞' : hearts}
-          </Text>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10, borderWidth: 2, borderColor: 'rgba(0,0,0,0.06)' }}>
-          <Text style={{ fontSize: 14 }}>⚡</Text>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: '#9A6E00' }}>{xpTotal}</Text>
-        </View>
+        <IconButton icon="skip" label="Skip this step" onPress={() => engineRef.current?.skip()} size={19} color={colors.inkSoft} />
+        <StatChip kind="hearts" value={premium ? '∞' : hearts} />
+        <StatChip kind="xp" value={xpTotal} />
         <Pressable
-          onPress={() => switchMode(isSim ? 'ble' : 'sim')}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 11 }}
+          onPress={() => switchMode(isSim ? 'ble' : 'sim')} hitSlop={6}
+          accessibilityRole="button" accessibilityLabel={`Playing on: ${pillLabel}. Tap to switch`}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, maxWidth: 170 }}
         >
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: pillColor }} />
-          <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkSoft }}>{pillLabel}</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: Fonts.family.bold, fontSize: 12.5, color: colors.inkSoft }}>{pillLabel}</Text>
         </Pressable>
       </View>
 
@@ -306,15 +337,9 @@ export default function Lesson() {
         <View style={{ flex: 1, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 2, borderColor: colors.line, borderBottomWidth: 5, paddingVertical: 10, paddingHorizontal: 14, minHeight: 62, flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ flex: 1, fontFamily: Fonts.family.bold, fontSize: 17, lineHeight: 23, color: colors.ink }}>{bubble}</Text>
           <View style={{ flexDirection: 'row', gap: 6, marginLeft: 8 }}>
-            <Pressable onPress={() => engineRef.current?.prevLine()} style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="chevronLeft" size={17} color={colors.inkSoft} />
-            </Pressable>
-            <Pressable onPress={() => engineRef.current?.replayLine()} style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="refresh" size={16} color={colors.inkSoft} />
-            </Pressable>
-            <Pressable onPress={() => engineRef.current?.pauseToggle()} style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: paused ? '#E08600' : colors.line, backgroundColor: paused ? '#FF9600' : colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={paused ? 'play' : 'pause'} size={15} color={paused ? '#fff' : colors.inkSoft} />
-            </Pressable>
+            <SpeechButton icon="chevronLeft" label="Previous line" onPress={() => engineRef.current?.prevLine()} />
+            <SpeechButton icon="refresh" label="Say it again" onPress={() => engineRef.current?.replayLine()} />
+            <SpeechButton icon={paused ? 'play' : 'pause'} label={paused ? 'Carry on' : 'Pause'} active={paused} onPress={() => engineRef.current?.pauseToggle()} />
           </View>
         </View>
       </View>
@@ -351,13 +376,13 @@ export default function Lesson() {
                 <Pressable key={i} onPress={() => { if (stage.correct === null) quizPickRef.current?.(i); }}
                   style={{
                     width: 110, paddingVertical: 18, borderRadius: 18, alignItems: 'center',
-                    backgroundColor: isC ? colors.selGreen : isW ? '#FFF5F5' : colors.surface,
-                    borderWidth: 2.5, borderColor: isC ? colors.green : isW ? '#FFB3B3' : colors.line, borderBottomWidth: 5,
+                    backgroundColor: isC ? colors.selGreen : colors.surface,
+                    borderWidth: 2.5, borderColor: isC ? colors.green : isW ? colors.error : colors.line, borderBottomWidth: 5,
                     opacity: stage.correct !== null && !isC ? 0.45 : 1,
                   }}>
-                  <Text style={{ fontFamily: Fonts.family.black, fontSize: 36, color: isW ? '#E05252' : colors.ink }}>{o}</Text>
+                  <Text style={{ fontFamily: Fonts.family.black, fontSize: 36, color: isW ? colors.errorInk : colors.ink }}>{o}</Text>
                   {isW && (
-                    <View style={{ position: 'absolute', bottom: -12, backgroundColor: colors.error, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 }}>
+                    <View style={{ position: 'absolute', bottom: -12, backgroundColor: colors.errorDeep, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 10 }}>
                       <Text style={{ fontFamily: Fonts.family.black, fontSize: 11, color: '#fff' }}>{stage.wrong?.label}</Text>
                     </View>
                   )}
@@ -374,7 +399,7 @@ export default function Lesson() {
 
         {stage?.kind === 'follow' && (
           <View style={{ alignItems: 'center', gap: 12 }}>
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 48, color: colors.greenDark }}>{stage.name}</Text>
+            <Text style={{ fontFamily: Fonts.family.black, fontSize: 48, color: colors.greenInk }}>{stage.name}</Text>
             <View style={{ flexDirection: 'row', gap: 9 }}>
               {stage.done.map((d, i) => (
                 <View key={i} style={{
@@ -390,7 +415,7 @@ export default function Lesson() {
         {stage?.kind === 'song' && (
           <View style={{ width: '100%', gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 12, color: colors.inkFaint, textTransform: 'uppercase', letterSpacing: 1 }}>{stage.title}</Text>
+              <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: colors.inkSoft }}>{stage.title}</Text>
               <View style={{ flexDirection: 'row', gap: 5 }}>
                 {[0, 1, 2, 3].map((b) => (
                   <View key={b} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: stage.beat === b ? colors.gold : colors.line }} />
@@ -407,17 +432,17 @@ export default function Lesson() {
                     backgroundColor: st === 'playing' ? colors.selGreen : colors.surface,
                     borderWidth: 2.5, borderColor: active ? colors.green : st === 'preview' ? '#B5E48A' : colors.line,
                     borderStyle: st === 'preview' ? 'dashed' : 'solid', borderBottomWidth: 4,
-                    opacity: st === 'done' ? 0.4 : st === 'idle' ? 0.55 : 1,
+                    opacity: st === 'done' ? 0.45 : st === 'idle' ? 0.7 : 1,
                     transform: active ? [{ scale: 1.06 }] : undefined,
                   }}>
                     {active && (
-                      <Text style={{ position: 'absolute', top: -9, fontSize: 8, fontFamily: Fonts.family.black, color: '#B45309', backgroundColor: '#FFF3E4', borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' }}>
-                        {stage.leftHand ? 'LEFT + RIGHT' : 'RIGHT HAND'}
+                      <Text style={{ position: 'absolute', top: -11, fontSize: 10.5, fontFamily: Fonts.family.black, color: colors.streakInk, backgroundColor: colors.selGold, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1, overflow: 'hidden' }}>
+                        {stage.leftHand ? 'Both hands' : 'Right hand'}
                       </Text>
                     )}
-                    <Text style={{ fontFamily: Fonts.family.black, fontSize: 30, color: active ? colors.greenDark : colors.inkFaint }}>{bar.chord}</Text>
+                    <Text style={{ fontFamily: Fonts.family.black, fontSize: 30, color: active ? colors.greenInk : colors.inkSoft }}>{bar.chord}</Text>
                     {stage.showLyrics && (
-                      <Text numberOfLines={2} style={{ fontFamily: Fonts.family.heavy, fontSize: 10, color: colors.inkFaint, textAlign: 'center', minHeight: 26, paddingHorizontal: 4 }}>{bar.lyric || ' '}</Text>
+                      <Text numberOfLines={2} style={{ fontFamily: Fonts.family.heavy, fontSize: 11, color: colors.inkSoft, textAlign: 'center', minHeight: 28, paddingHorizontal: 4 }}>{bar.lyric || ' '}</Text>
                     )}
                   </View>
                 );
@@ -428,7 +453,7 @@ export default function Lesson() {
 
         {nextVisible && (
           <View style={{ position: 'absolute', right: 16, bottom: 4 }}>
-            <PPButton label="Next" size="sm" variant="green" icon={<Icon name="arrowRight" size={16} color="#fff" />}
+            <PPButton label={tr('common.next')} size="sm" variant="green" icon={<Icon name="arrowRight" size={16} color="#fff" />}
               onPress={() => { const cb = nextCbRef.current; nextCbRef.current = null; setNextVisible(false); cb?.(); }} />
           </View>
         )}
@@ -448,74 +473,87 @@ export default function Lesson() {
 
       {/* ── start overlay ── */}
       {phase === 'start' && (
-        <PopupCard width={520}>
-          <>
-            <Maestro mood="welcome-piano" size={isTablet ? 100 : 76} bg="#EAF8DC" ring={5} ringColor="#fff" float />
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 12, color: colors.gold, textTransform: 'uppercase', letterSpacing: 2 }}>{custom ? 'Song course' : 'Lesson 1'}</Text>
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 26, color: colors.ink }}>{custom ? params.item?.title ?? 'Your song' : 'First Touch → First Songs'}</Text>
-            <Text style={{ fontFamily: Fonts.family.heavy, fontSize: 14, color: colors.inkSoft }}>{custom ? params.item?.sub ?? '' : 'Middle C · the 7 notes · 4 chords · 3 real songs'}</Text>
-            <Segmented
-              value={mode}
-              onChange={(v) => switchMode(v as HwMode)}
-              options={[{ value: 'ble', label: 'Bluetooth board' }, { value: 'sim', label: 'Simulator' }]}
-            />
-            {mode === 'ble' ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: status.state === 'connected' ? colors.green : status.state === 'connecting' ? colors.gold : colors.inkFaint }} />
-                <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }}>
-                  {status.state === 'connected' ? (status.detail || 'Connected') : status.state === 'connecting' ? 'Connecting…' : status.state === 'error' ? status.detail : 'Board not connected'}
+        <PopupCard width={isTablet ? 560 : 640} onDismiss={back} closeLabel="Leave lesson">
+          <View style={{ flexDirection: isTablet ? 'column' : 'row', alignItems: 'center', gap: isTablet ? 12 : 24, width: '100%' }}>
+            <Maestro mood="welcome-piano" size={isTablet ? 116 : 132} bg={colors.selGreen} ring={5} ringColor={colors.surface} float />
+            <View style={{ flex: isTablet ? undefined : 1, width: isTablet ? '100%' : undefined, alignItems: isTablet ? 'center' : 'flex-start', gap: 9 }}>
+              <View style={{ alignItems: isTablet ? 'center' : 'flex-start', paddingRight: isTablet ? 0 : 36 }}>
+                <Text numberOfLines={2} accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 30 : 25, lineHeight: isTablet ? 35 : 29, color: colors.ink, textAlign: isTablet ? 'center' : 'left' }}>{title}</Text>
+                <Text numberOfLines={2} style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft }}>
+                  {[params.item?.sub ? tr.sub(itemId, params.item.sub) : '', facts.parts > 1 ? `${facts.parts} short parts` : ''].filter(Boolean).join(' — ')}
                 </Text>
-                <PPButton label={status.state === 'connected' ? 'Reconnect' : 'Connect board'} size="sm" variant="sky"
-                  onPress={() => connect().catch(() => {})} />
               </View>
-            ) : (
-              <Text style={{ fontFamily: Fonts.family.heavy, fontSize: 12, color: colors.inkFaint, textAlign: 'center' }}>
-                No board needed — press and hold the on-screen keys; multi-touch plays chords.
-              </Text>
-            )}
-            <PPButton label={savedStep > 0 ? `Resume · Section ${savedStep + 1}` : 'Start lesson'} size="lg" variant="green"
-              onPress={() => startLesson(savedStep)} style={{ marginTop: 6 }} />
-            <Text style={{ fontFamily: Fonts.family.heavy, fontSize: 11, color: colors.inkFaint }}>🔊 Sound on — the professor talks you through it.</Text>
-          </>
+              <Text style={{ fontFamily: Fonts.family.heavy, fontSize: 14, color: colors.ink }}>What will you play on?</Text>
+              <View style={{ alignSelf: isTablet ? 'center' : 'flex-start', marginTop: -3 }}>
+                <Segmented
+                  value={mode}
+                  onChange={(v) => switchMode(v as HwMode)}
+                  options={[{ value: 'sim', label: 'Screen keys' }, { value: 'ble', label: 'My piano' }]}
+                />
+              </View>
+              {isSim ? (
+                <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }}>
+                  Tap the keys on screen. Use several fingers for chords.
+                </Text>
+              ) : (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                  <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: status.state === 'connected' ? colors.green : status.state === 'connecting' ? colors.gold : colors.inkFaint }} />
+                  <Text numberOfLines={2} style={{ flexShrink: 1, fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }}>
+                    {status.state === 'connected' ? (status.detail || 'Connected')
+                      : status.state === 'connecting' ? 'Looking for your light strip…'
+                        : 'Your light strip is not connected yet.'}
+                  </Text>
+                  {status.state !== 'connected' && status.state !== 'connecting' && (
+                    <PPButton label="Connect" size="sm" variant="sky" onPress={() => { connect().catch(() => {}); }} />
+                  )}
+                </View>
+              )}
+              <PPButton
+                label={savedStep > 0 ? `Resume part ${savedStep + 1}` : tr('common.start')} size={isTablet ? 'lg' : 'md'} variant="green"
+                disabled={!ready} onPress={() => startLesson(savedStep)} style={{ marginTop: 4 }}
+              />
+            </View>
+          </View>
         </PopupCard>
       )}
 
       {/* ── complete overlay ── */}
       {phase === 'complete' && (
-        // Same treatment as the start popup: it was a full-bleed opaque layer
-        // whose content also overran the phone canvas, so the stats row and the
-        // buttons could sit off-screen with no way to scroll to them.
-        <PopupCard width={580}>
-          <>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.gold, letterSpacing: 2, textTransform: 'uppercase' }}>{custom ? 'Course complete' : 'Lesson complete'}</Text>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 32 : 24, color: colors.ink }}>{custom ? params.item?.title ?? 'Your song' : 'Lesson 1 · First Songs'}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginVertical: 6 }}>
-            {[0, 1, 2].map((i) => (
-              <View key={i} style={{ marginTop: i === 1 ? -10 : 4, opacity: starsIn > i ? 1 : 0, transform: [{ scale: starsIn > i ? 1 : 0.2 }] }}>
-                <Icon name="star" size={(i === 1 ? 72 : 56) * (isTablet ? 1 : 0.7)} color="#F5B800" />
+        <PopupCard width={isTablet ? 600 : 680}>
+          <View style={{ flexDirection: isTablet ? 'column' : 'row', alignItems: 'center', gap: isTablet ? 14 : 26, width: '100%' }}>
+            <Maestro mood="trophy" size={isTablet ? 128 : 148} bg="#FFE38A" ring={5} ringColor={colors.surface} float />
+            <View style={{ flex: isTablet ? undefined : 1, alignItems: isTablet ? 'center' : 'flex-start', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible accessibilityLabel="3 of 3 stars">
+                {[0, 1, 2].map((i) => (
+                  <View key={i} style={{ opacity: starsIn > i ? 1 : 0.18 }}>
+                    <Icon name="star" size={isTablet ? 56 : 42} color={colors.gold} />
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
-          <Maestro mood="trophy" size={isTablet ? 104 : 76} bg="#FFE38A" ring={5} ringColor="#fff" float />
-          <View style={{ flexDirection: 'row', gap: 12, marginVertical: 12 }}>
-            {(custom
-              ? [['⚡', `+${completeXp} XP`, 'Earned', '#F5B800'], ['📖', `${lesson.steps.length}`, 'Steps', '#2E84AD'], ['🎵', '1', 'Song learned', '#58CC02']]
-              : [['⚡', `+${completeXp} XP`, 'Earned', '#F5B800'], ['🎵', '3', 'Songs played', '#2E84AD'], ['🎹', '4', 'Chords learned', '#58CC02']]
-            ).map(([e, v, l, c], i) => (
-              <View key={i} style={{ minWidth: 110, alignItems: 'center', backgroundColor: colors.surface, borderRadius: 18, borderWidth: 2, borderColor: colors.line, borderBottomWidth: 5, paddingVertical: 12, paddingHorizontal: 16 }}>
-                <Text style={{ fontSize: 22 }}>{e}</Text>
-                <Text style={{ fontFamily: Fonts.family.black, fontSize: 20, color: c as string }}>{v}</Text>
-                <Text style={{ fontFamily: Fonts.family.bold, fontSize: 11, color: colors.inkFaint, textTransform: 'uppercase' }}>{l}</Text>
+              <Text accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 32 : 26, lineHeight: isTablet ? 37 : 30, color: colors.ink }}>{tr('complete.title')}</Text>
+              <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 15, color: colors.inkSoft }}>{title}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18, marginVertical: 4 }}>
+                {([
+                  ['xp', `+${completeXp} XP`, completeXp],
+                  ['songs', plural(facts.songs, 'song played', 'songs played'), facts.songs],
+                  ['chord', plural(facts.chords, 'chord learned', 'chords learned'), facts.chords],
+                ] as [GlyphName, string, number][]).filter(([, , n]) => n > 0).map(([glyph, label]) => (
+                  <View key={glyph} style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                    <GlyphIcon name={glyph} size={22} />
+                    <Text style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.ink }}>{label}</Text>
+                  </View>
+                ))}
               </View>
-            ))}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+                <PPButton label={tr('complete.backToLearn')} size="md" variant="green" onPress={() => go('home')} />
+                <PPButton label="Play again" size="md" variant="ghost" onPress={() => { setXpTotal(0); if (engineRef.current) { engineRef.current.xp = 0; } startLesson(0); }} />
+              </View>
+            </View>
           </View>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <PPButton label="Replay lesson" size="md" variant="ghost" onPress={() => { setXpTotal(0); if (engineRef.current) { engineRef.current.xp = 0; } startLesson(0); }} />
-            <PPButton label="Back to home" size="md" variant="gold" onPress={() => go('home')} />
-          </View>
-          </>
         </PopupCard>
       )}
     </View>
   );
 }
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

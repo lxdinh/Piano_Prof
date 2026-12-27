@@ -9,15 +9,15 @@ import { Fonts } from '../theme/tokens';
 import Shell from '../nav/Shell';
 import Maestro from '../ui/Maestro';
 import Icon, { IconName } from '../ui/Icon';
+import GlyphIcon from '../ui/GlyphIcon';
 import PPButton from '../ui/PPButton';
 import { ProgressBar } from '../ui/atoms';
-import { ItemKind, levelById } from '../data/content';
+import { ItemKind, ItemState, ShelfItem, levelById } from '../data/content';
 import { useT } from '../i18n/useT';
 import { useStage } from '../theme/responsive';
 import {
-  deriveShelves, DerivedItem, DerivedShelf, activeItem, activeShelf, shelfProgressPct,
+  deriveShelves, DerivedItem, DerivedShelf, activeItem, activeShelf, shelfProgressPct, DAILY_GOAL_XP,
 } from '../data/progress';
-import { DAILY_GOAL_XP } from '../data/progress';
 import { questsToday, claimableCount } from '../data/quests';
 import { leaderboard } from '../data/leaderboard';
 
@@ -31,68 +31,98 @@ const KIND_ICON: Record<ItemKind, IconName> = {
   lesson: 'piano', song: 'music', concept: 'book', exercise: 'bolt',
 };
 
-function PosterCard({ item, shelf }: { item: DerivedItem; shelf: DerivedShelf }) {
-  const { colors } = useAppTheme();
-  const { go, toast } = useRouter();
-  const { isTablet } = useStage();
-  const tr = useT();
-  const state = item.derivedState;
+/** Cards that fit side by side; the last is always cut off, hinting at more. */
+const POSTER = { phone: 150, tablet: 156 };
 
-  const onPress = () => {
-    if (state === 'soon') return toast('Still cooking 👨‍🍳');
-    if (state === 'locked') {
-      if (item.premium) return go('paywall');
-      return toast('Finish the earlier units first');
-    }
-    if (item.premium) return go('paywall');
+/** Open a lesson, or explain why not. One rule for the hero and the cards. */
+function useOpenItem() {
+  const { go, toast } = useRouter();
+  const { premium } = useApp();
+  return (item: ShelfItem, state: ItemState) => {
+    if (state === 'soon') return toast('This lesson is still being written');
+    if (item.premium && !premium) return go('paywall');
+    if (state === 'locked') return toast('Finish the lesson before this one first');
     go('lesson', { item });
   };
+}
+
+function PosterCard({ item, shelf }: { item: DerivedItem; shelf: DerivedShelf }) {
+  const { colors } = useAppTheme();
+  const { isTablet } = useStage();
+  const { premium } = useApp();
+  const open = useOpenItem();
+  const tr = useT();
+  const state = item.derivedState;
+  const waiting = state === 'locked' || state === 'soon';
+  const title = tr.item(item.id, item.title);
+  const stars = item.derivedStars ?? 0;
+  const status = state === 'done' ? `done, ${stars} of 3 stars`
+    : state === 'active' ? 'next up' : state === 'soon' ? 'coming soon' : 'locked';
 
   return (
-    // Poster sized per canvas — the prototype's compact 150x74 phone card
-    // (app/phone-main.jsx PhPoster) vs the roomier standalone one.
-    <Pressable onPress={onPress} style={{
-      width: isTablet ? 156 : 150, borderRadius: 16, backgroundColor: colors.surface,
-      borderWidth: 2, borderColor: colors.line, borderBottomWidth: 4, overflow: 'hidden',
-      opacity: state === 'locked' || state === 'soon' ? 0.75 : 1,
-    }}>
+    <Pressable
+      onPress={() => open(item, state)}
+      accessibilityRole="button" accessibilityLabel={`${title}, ${status}`}
+      style={{
+        width: isTablet ? POSTER.tablet : POSTER.phone, borderRadius: 16, backgroundColor: colors.surface,
+        borderWidth: 2, borderColor: state === 'active' ? shelf.color : colors.line, borderBottomWidth: 5, overflow: 'hidden',
+      }}
+    >
+      {/* Only the picture fades. Fading the whole card took its title below
+          readable contrast. */}
       <LinearGradient colors={[shelf.color, shelf.deep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={{ height: isTablet ? 82 : 74, alignItems: 'center', justifyContent: 'center' }}>
+        style={{ height: isTablet ? 82 : 70, alignItems: 'center', justifyContent: 'center', opacity: waiting ? 0.45 : 1 }}>
         <Icon name={KIND_ICON[item.kind]} size={isTablet ? 34 : 30} color="#ffffff" />
-        {state === 'active' && (
-          <View style={{ position: 'absolute', top: 6, left: 6, backgroundColor: '#ffffff33', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8 }}>
-            <Text style={{ color: '#fff', fontFamily: Fonts.family.black, fontSize: 9 }}>NEXT UP</Text>
-          </View>
-        )}
-        {item.premium && (
-          <View style={{ position: 'absolute', top: 6, right: 6, backgroundColor: '#00000030', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 7 }}>
-            <Text style={{ color: '#fff', fontFamily: Fonts.family.black, fontSize: 10 }}>PRO</Text>
+        {item.premium && !premium && state !== 'soon' && (
+          <View style={{ position: 'absolute', top: 6, right: 6, backgroundColor: '#00000055', borderRadius: 999, paddingVertical: 2, paddingHorizontal: 8 }}>
+            <Text style={{ color: '#fff', fontFamily: Fonts.family.black, fontSize: 11 }}>PRO</Text>
           </View>
         )}
       </LinearGradient>
-      <View style={{ padding: 11, gap: 6 }}>
-        <Text numberOfLines={1} style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 15 : 14, color: colors.ink }}>{tr.item(item.id, item.title)}</Text>
-        <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: isTablet ? 12 : 11, color: colors.inkSoft }}>{item.kind === 'song' ? item.sub : tr.sub(item.id, item.sub)}</Text>
-        <View style={{ minHeight: 20, justifyContent: 'center' }}>
-          {state === 'done' && (
-            <View style={{ flexDirection: 'row', gap: 2 }}>
-              {[0, 1, 2].map((i) => (
-                <Icon key={i} name={i < (item.derivedStars ?? 0) ? 'star' : 'starline'} size={16} color={i < (item.derivedStars ?? 0) ? '#F5B800' : colors.line} />
-              ))}
-            </View>
-          )}
+      <View style={{ paddingHorizontal: 11, paddingTop: 9, paddingBottom: 8, gap: 2 }}>
+        <Text numberOfLines={1} style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 15 : 14.5, color: waiting ? colors.inkSoft : colors.ink }}>{title}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkFaint }}>{item.kind === 'song' ? item.sub : tr.sub(item.id, item.sub)}</Text>
+        <View style={{ height: 24, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          {state === 'done' && [0, 1, 2].map((i) => (
+            <Icon key={i} name={i < stars ? 'star' : 'starline'} size={16} color={i < stars ? colors.gold : colors.line} />
+          ))}
           {state === 'active' && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name="play" size={14} color={colors.green} />
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 12, color: colors.green }}>{tr('common.start')}</Text>
-            </View>
+            <>
+              <Icon name="play" size={14} color={colors.greenInk} />
+              <Text style={{ fontFamily: Fonts.family.black, fontSize: 13, color: colors.greenInk }}>{tr('common.start')}</Text>
+            </>
           )}
           {state === 'locked' && <Icon name="lock" size={16} color={colors.inkFaint} />}
           {state === 'soon' && (
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 11, color: colors.inkFaint }}>Still cooking 👨‍🍳</Text>
+            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkFaint }}>Coming soon</Text>
           )}
         </View>
       </View>
+    </Pressable>
+  );
+}
+
+/** A row that leads somewhere: quests, the family league. */
+function LinkRow({ icon, iconBg, title, sub, onPress, highlight, right }: {
+  icon: React.ReactNode; iconBg: string; title: string; sub: string; onPress: () => void;
+  highlight?: boolean; right?: React.ReactNode;
+}) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable
+      onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}, ${sub}`}
+      style={{
+        flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14,
+        borderRadius: 20, backgroundColor: colors.surface,
+        borderWidth: 2, borderColor: highlight ? colors.gold : colors.line, borderBottomWidth: 5,
+      }}
+    >
+      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: iconBg, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.ink }}>{title}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }}>{sub}</Text>
+      </View>
+      {right ?? <Icon name="chevronRight" size={22} color={colors.inkFaint} />}
     </Pressable>
   );
 }
@@ -109,7 +139,7 @@ function Skeleton() {
         <View key={r} style={{ marginTop: 26, gap: 12 }}>
           {block(180, 18)}
           <View style={{ flexDirection: 'row', gap: 14 }}>
-            {[0, 1, 2, 3].map((i) => block(156, 150, { borderRadius: 18 } as object))}
+            {[0, 1, 2, 3].map((i) => <React.Fragment key={i}>{block(150, 150, { borderRadius: 16 })}</React.Fragment>)}
           </View>
         </View>
       ))}
@@ -122,6 +152,7 @@ export default function Home() {
   const { activeProfile, profiles, ready } = useApp();
   const { go } = useRouter();
   const { isTablet } = useStage();
+  const open = useOpenItem();
   const tr = useT();
 
   if (!ready) return <Skeleton />;
@@ -130,112 +161,83 @@ export default function Home() {
   const shelves = deriveShelves(progress);
   const next = activeItem(progress);
   const heroShelf = activeShelf(progress);
-  const level = levelById(activeProfile?.levelId ?? heroShelf.levelId);
   const pct = shelfProgressPct(progress);
   const todayXp = activeProfile?.todayXp ?? 0;
   const goalXp = activeProfile?.dailyGoalXp ?? DAILY_GOAL_XP;
-  const heroTitle = next?.title ?? activeProfile?.lastUnit ?? 'All caught up!';
+  const left = goalXp - todayXp;
+
+  const quests = activeProfile ? questsToday(activeProfile) : [];
+  const claimable = activeProfile ? claimableCount(activeProfile) : 0;
+  // The league only means something once there is someone to race.
+  const ranks = profiles.length >= 2 ? leaderboard(profiles) : [];
+  const mine = ranks.find((r) => r.profile.id === activeProfile?.id);
 
   return (
     <Shell active="home">
-      {/* Continue hero */}
-      <LinearGradient colors={[heroShelf.color, heroShelf.deep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        style={{ borderRadius: 20, padding: isTablet ? 20 : 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <View style={{ flex: 1, gap: 8 }}>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 12 : 10.5, color: '#ffffffcc', letterSpacing: 0.8 }}>
-            {next ? tr('home.continueLearning').toUpperCase() : `${tr(`level.${level.id}`).toUpperCase()} · ${tr('grade').toUpperCase()} ${level.grade}`}
+      {/* What to do next: the one big thing on this screen. The deep end of the
+          gradient is under the words; white on bright green is hard to read. */}
+      <LinearGradient colors={[heroShelf.deep, heroShelf.color]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.6 }}
+        style={{ borderRadius: 22, padding: isTablet ? 22 : 16, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <View style={{ flex: 1, gap: 7 }}>
+          <Text style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 16 : 14, color: '#fff' }}>
+            {next ? tr('home.continueLearning') : 'You finished every lesson so far'}
           </Text>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 26 : 24, color: '#fff' }}>
-            {next ? tr.item(next.id, heroTitle) : heroTitle}
+          <Text numberOfLines={2} accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 32 : 26, lineHeight: isTablet ? 38 : 31, color: '#fff' }}>
+            {next ? tr.item(next.id, next.title) : 'All caught up!'}
           </Text>
-          <View style={{ maxWidth: isTablet ? 320 : 280 }}>
-            <ProgressBar value={pct} height={isTablet ? 12 : 11} color="#fff" track="#ffffff44" />
+          <View style={{ maxWidth: isTablet ? 340 : 280 }} accessible accessibilityLabel={`${tr(`level.${heroShelf.levelId}`)}: ${pct}% done`}>
+            <ProgressBar value={pct} height={isTablet ? 12 : 11} color="#fff" track="#ffffff55" />
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 7 }}>
             <PPButton
-              label={next ? 'Continue' : 'Practice'} size="md" variant="white"
-              onPress={() => (next ? go('lesson', { item: next }) : go('practice'))}
+              label={next ? tr('home.continue') : tr('nav.practice')} size="md" variant="white" textColor={heroShelf.deep}
+              onPress={() => (next ? open(next, 'active') : go('practice'))}
             />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#ffffff33', borderRadius: 999, paddingVertical: 7, paddingHorizontal: 13 }}>
-              <Icon name="bolt" size={16} color="#fff" />
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: '#fff' }}>
-                {Math.min(todayXp, goalXp)} / {goalXp} XP
+            {/* One line, not two: how far along today is, or, once it is close,
+                how little is left. Effort rises as a goal comes within reach. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name={left <= 0 ? 'check' : 'bolt'} size={18} color="#fff" />
+              <Text style={{ fontFamily: Fonts.family.black, fontSize: 15, color: '#fff' }}>
+                {left <= 0 ? 'Daily goal reached' : left <= 20 ? `${left} XP to today's goal` : `${todayXp} of ${goalXp} XP today`}
               </Text>
             </View>
-            {/* Goal-gradient effect: effort rises sharply as a goal comes into
-                reach, so name the remaining distance once it's small. */}
-            {todayXp < goalXp && goalXp - todayXp <= 20 && (
-              <View style={{ backgroundColor: '#fff', borderRadius: 999, paddingVertical: 7, paddingHorizontal: 13 }}>
-                <Text style={{ fontFamily: Fonts.family.black, fontSize: 13, color: heroShelf.deep }}>
-                  {goalXp - todayXp} XP to your goal!
-                </Text>
-              </View>
-            )}
           </View>
         </View>
-        <Maestro mood={next ? 'cheer' : 'trophy'} size={isTablet ? 116 : 88} bg="#ffffff33" ring={3} ringColor="#ffffff55" float />
+        <Maestro mood={next ? 'cheer' : 'trophy'} size={isTablet ? 132 : 104} bg="#ffffff33" ring={3} ringColor="#ffffff55" float />
       </LinearGradient>
 
-      {/* Daily Quests */}
-      {activeProfile && (() => {
-        const quests = questsToday(activeProfile);
-        const done = quests.filter((q) => q.done).length;
-        const claimable = claimableCount(activeProfile);
-        return (
-          <Pressable
-            onPress={() => go('quests')}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, padding: 16, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 2, borderColor: claimable ? colors.gold : colors.line, borderBottomWidth: 5 }}
-          >
-            <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: colors.selGold, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 24 }}>🗺️</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.ink }}>Daily Quests</Text>
-              <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }}>{done}/{quests.length} complete today</Text>
-            </View>
-            {claimable > 0 ? (
+      {activeProfile && (
+        <View style={{ flexDirection: 'row', gap: 14, marginTop: 14 }}>
+          <LinkRow
+            icon={<Icon name="target" size={24} color={colors.goldInk} />} iconBg={colors.selGold}
+            title="Daily quests" sub={`${quests.filter((q) => q.done).length} of ${quests.length} done`}
+            onPress={() => go('quests')} highlight={claimable > 0}
+            right={claimable > 0 ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.gold, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 13 }}>
-                <Text style={{ fontSize: 14 }}>💎</Text>
-                <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: '#5a3d00' }}>Collect {claimable}</Text>
+                <Icon name="gem" size={15} color="#5a3d00" />
+                <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: '#5a3d00' }}>Collect</Text>
               </View>
-            ) : (
-              <Icon name="chevronRight" size={22} color={colors.inkFaint} />
-            )}
-          </Pressable>
-        );
-      })()}
+            ) : undefined}
+          />
+          {mine && (
+            <LinkRow
+              icon={<GlyphIcon name="league" size={24} color={colors.skyInk} />} iconBg={colors.selSky}
+              title="Family league" sub={`${ordinal(mine.place)} of ${ranks.length}, ${mine.xp} XP this week`}
+              onPress={() => go('leaderboard')}
+            />
+          )}
+        </View>
+      )}
 
-      {/* Family League — only meaningful with 2+ family members */}
-      {activeProfile && profiles.length >= 2 && (() => {
-        const ranks = leaderboard(profiles);
-        const mine = ranks.find((r) => r.profile.id === activeProfile.id);
-        if (!mine) return null;
-        return (
-          <Pressable
-            onPress={() => go('leaderboard')}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 16, padding: 16, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.line, borderBottomWidth: 5 }}
-          >
-            <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: colors.selSky, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontSize: 24 }}>{mine.medal ?? '🏆'}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.ink }}>Family League</Text>
-              <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }}>
-                {ordinal(mine.place)} of {ranks.length} · {mine.xp} XP this week
-              </Text>
-            </View>
-            <Icon name="chevronRight" size={22} color={colors.inkFaint} />
-          </Pressable>
-        );
-      })()}
-
-      {/* Shelves */}
       {shelves.map((shelf) => (
-        <View key={shelf.levelId} style={{ marginTop: 26 }}>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 18, color: colors.ink, marginBottom: 12 }}>
-            {tr(`level.${shelf.levelId}`)} · {tr('grade')} {levelById(shelf.levelId).grade}
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingRight: 8 }}>
+        <View key={shelf.levelId} style={{ marginTop: 22 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginBottom: 10 }}>
+            <Text accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: 18, color: colors.ink }}>{tr(`level.${shelf.levelId}`)}</Text>
+            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkFaint }}>{tr('grade')} {levelById(shelf.levelId).grade}</Text>
+          </View>
+          {/* Runs out to the screen's edge, so cards slide off it instead of
+              stopping at an invisible wall. */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 14, paddingHorizontal: 20 }}>
             {shelf.items.map((item) => <PosterCard key={item.id} item={item} shelf={shelf} />)}
           </ScrollView>
         </View>

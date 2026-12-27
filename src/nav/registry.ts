@@ -4,7 +4,6 @@ import Splash from '../views/Splash';
 import Who from '../views/Who';
 import Home from '../views/Home';
 import Lesson from '../views/Lesson';
-import Complete from '../views/Complete';
 import CreateProfile from '../views/CreateProfile';
 import Onboarding from '../views/Onboarding';
 import Placement from '../views/Placement';
@@ -53,7 +52,6 @@ export const registry: ScreenRegistry = {
   placementResult: PlacementResult,
   coursePath: CoursePath,
   lesson: Lesson,
-  complete: Complete,
   paywall: Paywall,
   premiumWelcome: PremiumWelcome,
   firmwareUpdate: FirmwareUpdate,

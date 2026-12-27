@@ -1,32 +1,35 @@
 // Piano Professor — choose learning path (Chords vs Soloist) → Home.
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
+
 import { useAppTheme } from '../theme/AppTheme';
 import { useApp } from '../state/AppState';
 import { useRouter } from '../nav/Router';
+import { useStage } from '../theme/responsive';
+import { useT } from '../i18n/useT';
 import { Fonts } from '../theme/tokens';
 import Icon, { IconName } from '../ui/Icon';
-import ScrollFit from '../ui/ScrollFit';
+import Screen from '../ui/Screen';
 import { LearningPath, levelById } from '../data/content';
-import { useT } from '../i18n/useT';
 
-function PathCard({ icon, title, tag, tagColor, body, onPress, color }: {
-  icon: IconName; title: string; tag: string; tagColor: string; body: string; onPress: () => void; color: string;
+function PathCard({ icon, title, body, onPress, color, ink }: {
+  icon: IconName; title: string; body: string; onPress: () => void; color: string; ink: string;
 }) {
   const { colors } = useAppTheme();
+  const { isTablet } = useStage();
   return (
     <Pressable
-      onPress={onPress}
-      style={{ flex: 1, maxWidth: 320, backgroundColor: colors.surface, borderRadius: 22, borderWidth: 2, borderColor: colors.line, borderBottomWidth: 6, padding: 22, gap: 12, alignItems: 'center' }}
+      onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${body}`}
+      style={{ flex: 1, maxWidth: 380, backgroundColor: colors.surface, borderRadius: 24, borderWidth: 2, borderColor: colors.line, borderBottomWidth: 6, padding: isTablet ? 32 : 20, gap: 10 }}
     >
-      <View style={{ position: 'absolute', top: 12, right: 12, backgroundColor: tagColor, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 }}>
-        <Text style={{ fontFamily: Fonts.family.black, fontSize: 11, color: '#fff' }}>{tag}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 60, height: 60, borderRadius: 18, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={icon} size={32} color="#fff" />
+        </View>
+        <Text style={{ flex: 1, fontFamily: Fonts.family.black, fontSize: isTablet ? 30 : 25, color: colors.ink }}>{title}</Text>
+        <Icon name="chevronRight" size={26} color={ink} />
       </View>
-      <View style={{ width: 72, height: 72, borderRadius: 20, backgroundColor: color, alignItems: 'center', justifyContent: 'center', marginTop: 8 }}>
-        <Icon name={icon} size={38} color="#fff" />
-      </View>
-      <Text style={{ fontFamily: Fonts.family.black, fontSize: 22, color: colors.ink }}>{title}</Text>
-      <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft, textAlign: 'center' }}>{body}</Text>
+      <Text style={{ fontFamily: Fonts.family.bold, fontSize: isTablet ? 18 : 15.5, lineHeight: isTablet ? 26 : 22, color: colors.inkSoft }}>{body}</Text>
     </Pressable>
   );
 }
@@ -39,33 +42,18 @@ export default function CoursePath() {
   const level = levelById(params.levelId ?? 'el');
 
   const pick = (path: LearningPath) => {
-    updateActive({
-      placed: true, path, levelId: level.id, grade: level.grade,
-      lastUnit: path === 'chords' ? 'Pop Chords I' : 'First 3 Notes',
-    });
+    updateActive({ placed: true, path, levelId: level.id, grade: level.grade });
     go('home');
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollFit pad={32} style={{ gap: 24 }}>
-      <View style={{ alignItems: 'center', gap: 6 }}>
-        <Text style={{ fontFamily: Fonts.family.black, fontSize: 28, color: colors.ink }}>{tr('path.title')}</Text>
-        <Text style={{ fontFamily: Fonts.family.bold, fontSize: 15, color: colors.inkSoft }}>{tr('path.switch')}</Text>
+    <Screen title={tr('path.title')} sub={tr('path.switch')} contentStyle={{ justifyContent: 'center' }}>
+      <View style={{ flexDirection: 'row', gap: 18, width: '100%', justifyContent: 'center', paddingBottom: 30 }}>
+        <PathCard icon="piano" title="Chords" color={colors.green} ink={colors.greenInk}
+          body="Play the songs you love with chord shapes, fast." onPress={() => pick('chords')} />
+        <PathCard icon="music" title="Soloist" color={colors.sky} ink={colors.skyInk}
+          body="Read notes and play melodies the traditional way." onPress={() => pick('soloist')} />
       </View>
-      <View style={{ flexDirection: 'row', gap: 18, width: '100%', justifyContent: 'center' }}>
-        <PathCard
-          icon="piano" title="Chords" tag="MOST POPULAR" tagColor={colors.green} color={colors.green}
-          body="Play the songs you love with chord shapes, fast."
-          onPress={() => pick('chords')}
-        />
-        <PathCard
-          icon="music" title="Soloist" tag="CLASSIC" tagColor={colors.sky} color={colors.sky}
-          body="Read notes and play melodies the traditional way."
-          onPress={() => pick('soloist')}
-        />
-      </View>
-      </ScrollFit>
-    </View>
+    </Screen>
   );
 }

@@ -102,7 +102,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // survived a reinstall, synced between devices and could be flipped by any
   // screen — none of which a real subscription does.
   const { seats, assigned } = useBilling();
-  const [led, setLedState] = useState<LedState>({ connected: false, brightness: 80, theme: 'rainbow', calibrated: false });
+  const [led, setLedState] = useState<LedState>({ connected: false, brightness: 75, theme: 'rainbow', calibrated: false });
   const [muted, setMuted] = useState(false);
   const [ambient, setAmbient] = useState(true);
   const [voice, setVoice] = useState(true);

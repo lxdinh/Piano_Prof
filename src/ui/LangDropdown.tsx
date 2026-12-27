@@ -17,6 +17,7 @@ export default function LangDropdown({ value, onChange }: {
     <>
       <Pressable
         onPress={() => setOpen(true)}
+        accessibilityRole="button" accessibilityLabel={`Language: ${cur.native}`}
         style={{
           flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 11, paddingHorizontal: 16,
           borderRadius: 13, borderWidth: 2.5, borderColor: colors.line, backgroundColor: colors.surface,
@@ -27,7 +28,8 @@ export default function LangDropdown({ value, onChange }: {
         <Icon name="chevronDown" size={18} color={colors.inkFaint} />
       </Pressable>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      {/* iOS turns a modal upright unless told the app is sideways. */}
+      <Modal visible={open} transparent animationType="fade" supportedOrientations={['landscape', 'landscape-left', 'landscape-right']} onRequestClose={() => setOpen(false)}>
         <Pressable onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: '#0007', alignItems: 'center', justifyContent: 'center', padding: 30 }}>
           <View style={{ width: 320, maxHeight: '80%', backgroundColor: colors.surface, borderRadius: 18, borderWidth: 2, borderColor: colors.line, padding: 8 }}>
             <ScrollView showsVerticalScrollIndicator={false}>
@@ -37,11 +39,12 @@ export default function LangDropdown({ value, onChange }: {
                   <Pressable
                     key={l.code}
                     onPress={() => { onChange(l.code); setOpen(false); }}
+                    accessibilityRole="radio" accessibilityState={{ checked: on }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 10, backgroundColor: on ? colors.selSky : 'transparent' }}
                   >
                     <Text style={{ fontSize: 19 }}>{l.flag}</Text>
                     <Text style={{ flex: 1, fontFamily: Fonts.family.bold, fontSize: 15, color: colors.ink }}>{l.native}</Text>
-                    {on && <Icon name="check" size={16} color={colors.skyDeep} />}
+                    {on && <Icon name="check" size={16} color={colors.skyInk} />}
                   </Pressable>
                 );
               })}

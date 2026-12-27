@@ -1,98 +1,151 @@
-// Piano Professor — Song preview: album header + animated chord chart.
-import React, { useState } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+// Piano Professor — a song's page: hear it, see its chords, learn it.
+//
+// Two kinds of song live here. Some ship with their real notes, and those play
+// and teach. For the others we only know the name, so the page says so and
+// offers the way to get them in: the learner's own sheet music. It used to show
+// the same made-up chord chart for every song, and "Learn" opened Lesson 1.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { useAppTheme } from '../theme/AppTheme';
 import { useApp } from '../state/AppState';
 import { useRouter } from '../nav/Router';
+import { useStage } from '../theme/responsive';
+import { useT } from '../i18n/useT';
 import { Fonts } from '../theme/tokens';
 import Icon from '../ui/Icon';
 import PPButton from '../ui/PPButton';
-import { Song, artColors } from '../data/content';
+import Screen from '../ui/Screen';
+import { Song, SONGS, artColors } from '../data/content';
+import { courseForSong, scoreForSong } from '../data/lessonCatalog';
+import { analyzeSong } from '../omr/analyzeSong';
+import { registerImportedSong } from '../omr/importedSongs';
+import { SongScore } from '../omr/musicxmlScore';
+import { pitchToMidi } from '../omr/songLessonGenerator';
 import * as pianoEngine from '../audio/pianoEngine';
 
-// Demo chord chart (I–V–vi–IV in C — the pop axis progression).
-const CHART: { name: string; notes: number[] }[] = [
-  { name: 'C', notes: [60, 64, 67] }, { name: 'G', notes: [67, 71, 74] },
-  { name: 'Am', notes: [69, 72, 76] }, { name: 'F', notes: [65, 69, 72] },
-  { name: 'C', notes: [60, 64, 67] }, { name: 'G', notes: [67, 71, 74] },
-  { name: 'F', notes: [65, 69, 72] }, { name: 'C', notes: [60, 64, 67] },
-];
+/** Play a score through once. Stops when asked, and always when leaving. */
+function usePlayback(score: SongScore | null) {
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [bar, setBar] = useState<number | null>(null);
+
+  const stop = useCallback(() => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setBar(null);
+    pianoEngine.stopAll().catch(() => {});
+  }, []);
+
+  const start = useCallback(() => {
+    if (!score) return;
+    stop();
+    const at = (sec: number, fn: () => void) => { timers.current.push(setTimeout(fn, sec * 1000)); };
+    const secPerBar = (60 / score.tempoBpm) * score.beatsPerMeasure;
+    for (let b = 0; b < score.measureCount; b++) at(b * secPerBar, () => setBar(b));
+    for (const e of score.events) {
+      at(e.start, () => { pianoEngine.playMidi(e.midi, e.staff === 2 ? 0.4 : 0.85).catch(() => {}); });
+    }
+    at(score.durationSec + 0.4, () => setBar(null));
+  }, [score, stop]);
+
+  useEffect(() => stop, [stop]);
+  return { bar, playing: bar !== null, start, stop };
+}
 
 export default function SongPreview() {
   const { colors } = useAppTheme();
   const { premium } = useApp();
-  const { params, go, back } = useRouter();
-  const insets = useSafeAreaInsets();
-  const song: Song = params.song ?? { id: 's1', title: 'Perfect', artist: 'Ed Sheeran', hue: 12, level: 'Elementary' };
-  const [c0, c1] = artColors(song.hue);
-  const [playingIdx, setPlayingIdx] = useState<number | null>(null);
+  const { params, go } = useRouter();
+  const { isTablet } = useStage();
+  const tr = useT();
 
-  const hearIt = async () => {
-    for (let i = 0; i < CHART.length; i++) {
-      setPlayingIdx(i);
-      // sequential chord playback; small roll for musicality
-      // eslint-disable-next-line no-await-in-loop
-      await pianoEngine.playChord(CHART[i].notes, 60).catch(() => {});
-      // eslint-disable-next-line no-await-in-loop
-      await new Promise((r) => setTimeout(r, 520));
-    }
-    setPlayingIdx(null);
-  };
+  const song: Song = params.song ?? SONGS.featured;
+  const [c0, c1] = artColors(song.hue);
+  const imported = useMemo(() => scoreForSong(song.id), [song.id]);
+  const chords = useMemo(
+    () => (imported ? analyzeSong(imported.score, imported.xml).chords : []), [imported]);
+  const { bar, playing, start, stop } = usePlayback(imported?.score ?? null);
+  const locked = !!song.premium && !premium;
 
   const learn = () => {
-    if (song.premium && !premium) return go('paywall');
-    go('lesson', { item: { title: song.title, kind: 'song' } });
+    stop();
+    if (locked) return go('paywall');
+    const course = courseForSong(song.id);
+    if (course) go('lesson', course);
+  };
+  const playAlong = () => {
+    if (!imported) return;
+    stop();
+    if (locked) return go('paywall');
+    registerImportedSong(imported);
+    go('songPlayer', { songId: imported.id });
   };
 
+  const cover = isTablet ? 176 : 148;
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <Pressable onPress={back} style={{ padding: 14, alignSelf: 'flex-start' }}>
-        <Icon name="chevronLeft" size={28} color={colors.ink} />
-      </Pressable>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: insets.bottom + 24 }}>
-        <View style={{ flexDirection: 'row', gap: 20, alignItems: 'center' }}>
-          <LinearGradient colors={[c0, c1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={{ width: 140, height: 140, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="music" size={54} color="#ffffffcc" />
-          </LinearGradient>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 30, color: colors.ink }}>{song.title}</Text>
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 17, color: colors.inkSoft }}>{song.artist}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-              <View style={{ backgroundColor: colors.selSky, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 12 }}>
-                <Text style={{ fontFamily: Fonts.family.black, fontSize: 12, color: colors.skyDeep }}>{song.level}</Text>
+    <Screen>
+      <View style={{ flexDirection: 'row', gap: isTablet ? 28 : 22, alignItems: 'center' }}>
+        <LinearGradient colors={[c0, c1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={{ width: cover, height: cover, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="music" size={cover * 0.4} color="#ffffff" />
+        </LinearGradient>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text accessibilityRole="header" numberOfLines={2} style={{ fontFamily: Fonts.family.black, fontSize: isTablet ? 38 : 30, lineHeight: isTablet ? 43 : 34, color: colors.ink }}>{song.title}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: Fonts.family.bold, fontSize: 16, color: colors.inkSoft }}>{song.artist}, {song.level}</Text>
+          {imported ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+              <PPButton label={tr('song.learnThis')} size="md" variant="green" onPress={learn} />
+              <PPButton
+                label={playing ? 'Stop' : tr('song.hearIt')} size="md" variant="white"
+                icon={<Icon name={playing ? 'stop' : 'sound'} size={18} color="#2E84AD" />}
+                onPress={playing ? stop : start}
+              />
+            </View>
+          ) : (
+            <View style={{ marginTop: 8, gap: 12, maxWidth: 480 }}>
+              <Text style={{ fontFamily: Fonts.family.heavy, fontSize: 15, lineHeight: 21, color: colors.ink }}>
+                We don't have the notes for this song yet. If you have its sheet music, import it and Maestro will build the lesson.
+              </Text>
+              <View style={{ alignSelf: 'flex-start' }}>
+                <PPButton label="Import sheet music" size="md" variant="sky" icon={<Icon name="camera" size={18} color="#fff" />} onPress={() => go('import')} />
               </View>
-              {song.premium && !premium && (
-                <View style={{ backgroundColor: colors.selGold, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 12 }}>
-                  <Text style={{ fontFamily: Fonts.family.black, fontSize: 12, color: '#9A6E00' }}>PREMIUM</Text>
-                </View>
-              )}
             </View>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-              <PPButton label="Hear it" size="md" variant="sky" icon={<Icon name="sound" size={18} color="#fff" />} onPress={() => { void hearIt(); }} />
-              <PPButton label="Learn this song" size="md" variant="green" onPress={learn} />
-            </View>
-          </View>
+          )}
         </View>
+      </View>
 
-        {/* chord chart */}
-        <Text style={{ fontFamily: Fonts.family.black, fontSize: 17, color: colors.ink, marginTop: 26, marginBottom: 12 }}>Chord chart</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-          {CHART.map((ch, i) => (
-            <Pressable key={i} onPress={() => { setPlayingIdx(i); pianoEngine.playChord(ch.notes, 60).catch(() => {}); setTimeout(() => setPlayingIdx(null), 500); }}
-              style={{
-                width: 92, height: 72, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-                backgroundColor: playingIdx === i ? colors.green : colors.surface,
-                borderWidth: 2, borderColor: playingIdx === i ? colors.greenDark : colors.line, borderBottomWidth: 5,
-              }}>
-              <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: playingIdx === i ? '#fff' : colors.ink }}>{ch.name}</Text>
-              <Text style={{ fontFamily: Fonts.family.bold, fontSize: 11, color: playingIdx === i ? '#ffffffcc' : colors.inkFaint }}>bar {i + 1}</Text>
+      {imported && (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 10 }}>
+            <Text accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: 18, color: colors.ink }}>{tr('preview.chart')}</Text>
+            <Pressable onPress={playAlong} hitSlop={10} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Icon name="play" size={14} color={colors.skyInk} />
+              <Text style={{ fontFamily: Fonts.family.black, fontSize: 15, color: colors.skyInk }}>Watch the keys play it</Text>
             </Pressable>
-          ))}
-        </View>
-      </ScrollView>
-    </View>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {chords.map((ch) => {
+              const on = bar === ch.measure;
+              return (
+                <Pressable
+                  key={ch.measure}
+                  onPress={() => { stop(); if (ch.lhNotes.length) pianoEngine.playChord(ch.lhNotes.map((n) => pitchToMidi(n)), 60).catch(() => {}); }}
+                  accessibilityRole="button" accessibilityLabel={`Bar ${ch.measure + 1}, ${ch.label ?? 'no chord'}`}
+                  style={{
+                    width: isTablet ? 84 : 72, height: 58, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: on ? colors.selGreen : colors.surface,
+                    borderWidth: 2, borderColor: on ? colors.green : colors.line, borderBottomWidth: 4,
+                  }}
+                >
+                  <Text style={{ fontFamily: Fonts.family.black, fontSize: 20, lineHeight: 24, color: on ? colors.greenInk : colors.ink }}>{ch.label ?? '–'}</Text>
+                  <Text style={{ fontFamily: Fonts.family.bold, fontSize: 11, color: colors.inkFaint }}>{ch.measure + 1}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      )}
+    </Screen>
   );
 }

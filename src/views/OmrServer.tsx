@@ -5,15 +5,14 @@
 // does not just store a string: it can test the address against the server's
 // /health endpoint and say what came back.
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, TextInput, ActivityIndicator } from 'react-native';
 
 import { useAppTheme } from '../theme/AppTheme';
 import { useRouter } from '../nav/Router';
 import { Fonts } from '../theme/tokens';
 import Icon from '../ui/Icon';
 import PPButton from '../ui/PPButton';
-import ScrollFit from '../ui/ScrollFit';
+import Screen from '../ui/Screen';
 import { getOmrServer, isPlausibleServerUrl, setOmrServer } from '../omr/omrConfig';
 
 type Check = { state: 'idle' | 'testing' | 'ok' | 'bad'; detail?: string };
@@ -21,7 +20,6 @@ type Check = { state: 'idle' | 'testing' | 'ok' | 'bad'; detail?: string };
 export default function OmrServer() {
   const { colors } = useAppTheme();
   const { back, toast } = useRouter();
-  const insets = useSafeAreaInsets();
 
   const [url, setUrl] = useState('');
   const [check, setCheck] = useState<Check>({ state: 'idle' });
@@ -38,7 +36,7 @@ export default function OmrServer() {
       clearTimeout(timer);
       if (!resp.ok) { setCheck({ state: 'bad', detail: `Server answered ${resp.status}.` }); return; }
       const body = await resp.json().catch(() => ({}));
-      setCheck({ state: 'ok', detail: body?.engine ? `Ready · ${body.engine}` : 'Ready' });
+      setCheck({ state: 'ok', detail: body?.engine ? `Ready (${body.engine})` : 'Ready' });
     } catch {
       setCheck({
         state: 'bad',
@@ -56,24 +54,16 @@ export default function OmrServer() {
   const valid = url.trim() === '' || isPlausibleServerUrl(url);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <Pressable onPress={back} style={{ padding: 14, alignSelf: 'flex-start' }}>
-        <Icon name="chevronLeft" size={28} color={colors.ink} />
-      </Pressable>
-
-      <ScrollFit pad={26} style={{ gap: 14 }}>
+    <Screen title="Scan server">
         <View style={{ width: 560, maxWidth: '100%', gap: 12 }}>
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 26, color: colors.ink }}>
-            Scan server
-          </Text>
-          <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft }}>
-            Sheet music is read by a service you run yourself — see backend/omr.
-            Leave this empty and importing still works, using a built-in demo score.
+          <Text style={{ fontFamily: Fonts.family.bold, fontSize: 15, lineHeight: 21, color: colors.inkSoft }}>
+            The address of the service that reads photos of sheet music. Leave it empty to import with the built-in demo score.
           </Text>
 
           <TextInput
             value={url}
             onChangeText={(t) => { setUrl(t); setCheck({ state: 'idle' }); }}
+            accessibilityLabel="Scan server address"
             placeholder="https://your-omr-server"
             placeholderTextColor={colors.inkFaint}
             autoCapitalize="none" autoCorrect={false} keyboardType="url"
@@ -86,7 +76,7 @@ export default function OmrServer() {
           />
 
           {!valid && (
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.error }}>
+            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.errorInk }}>
               That should start with http:// or https://
             </Text>
           )}
@@ -96,11 +86,11 @@ export default function OmrServer() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Icon
                 name={check.state === 'ok' ? 'check' : 'close'} size={18}
-                color={check.state === 'ok' ? colors.green : colors.error}
+                color={check.state === 'ok' ? colors.greenInk : colors.errorInk}
               />
               <Text style={{
                 flex: 1, fontFamily: Fonts.family.bold, fontSize: 13,
-                color: check.state === 'ok' ? colors.green : colors.error,
+                color: check.state === 'ok' ? colors.greenInk : colors.errorInk,
               }}>
                 {check.detail}
               </Text>
@@ -109,13 +99,12 @@ export default function OmrServer() {
 
           <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
             <PPButton
-              label="Test" size="md" variant="sky" onPress={test}
+              label="Test address" size="md" variant="sky" onPress={test}
               disabled={!url.trim() || !valid || check.state === 'testing'}
             />
             <PPButton label="Save" size="md" variant="green" onPress={save} disabled={!valid} />
           </View>
         </View>
-      </ScrollFit>
-    </View>
+    </Screen>
   );
 }

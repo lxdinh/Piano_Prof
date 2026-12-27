@@ -3,16 +3,17 @@
 // nearby → the scan times out and we show an honest "not found", so the app
 // never claims "Connected" without a real link.
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Animated } from 'react-native';
+import { View, Animated } from 'react-native';
 import { useAppTheme } from '../theme/AppTheme';
-import { useApp } from '../state/AppState';
 import { useRouter } from '../nav/Router';
-import { Fonts } from '../theme/tokens';
+import { useStage } from '../theme/responsive';
 import Icon from '../ui/Icon';
 import Maestro from '../ui/Maestro';
 import PPButton from '../ui/PPButton';
 import Piano from '../ui/Piano';
-import ScrollFit from '../ui/ScrollFit';
+import { Moment, ScreenHeader } from '../ui/Screen';
+import { useReducedMotion } from '../ui/useReducedMotion';
+import { friendlyBleError } from '../ble/friendlyError';
 import { HwStatus } from '../lesson1/hal';
 import { useHardware } from '../state/HardwareProvider';
 
@@ -20,8 +21,10 @@ type Phase = 'scan' | 'connecting' | 'success' | 'recovery' | 'error';
 
 function Radar() {
   const { colors } = useAppTheme();
+  const still = useReducedMotion();
   const rings = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
   useEffect(() => {
+    if (still) return;
     const loops = rings.map((v, i) =>
       Animated.loop(Animated.sequence([
         Animated.delay(i * 500),
@@ -30,9 +33,9 @@ function Radar() {
       ])));
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
-    // rings are stable useRef values — run the radar animation once on mount.
+    // rings are stable useRef values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [still]);
   return (
     <View style={{ width: 190, height: 190, alignItems: 'center', justifyContent: 'center' }}>
       {rings.map((v, i) => (
@@ -73,15 +76,14 @@ function useSweep(active: boolean, low: number, high: number): Record<number, st
 
 export default function Pair() {
   const { colors } = useAppTheme();
-  const { setLed } = useApp();
-  const { go, back } = useRouter();
-  const [phase, setPhase] = useState<Phase>('scan');
-  const [detail, setDetail] = useState('Looking for your LED strip…');
+  const { go } = useRouter();
   const [errMsg, setErrMsg] = useState('');
-  const sweep = useSweep(phase === 'success', 60, 84);
+  const { isTablet } = useStage();
   // The link is owned by HardwareProvider, not by this screen — leaving Pair
   // must not cancel the connection the firmware-update screen is about to use.
   const { hw, connect, bleDevice } = useHardware();
+  const [phase, setPhase] = useState<Phase>('scan'); // onStatus below replays the current state at once
+  const sweep = useSweep(phase === 'success', 60, 84);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -90,22 +92,17 @@ export default function Pair() {
       if (!mounted.current) return;
       if (s.state === 'connected') {
         setPhase('success');
-        setLed({ connected: true });
         try { hw.ledEffect('celebration', []); } catch { /* ignore */ }
       } else if (s.state === 'recovery') {
         // The board is alive but running only the factory image — it has no
         // LEDs and no note events until firmware is pushed to it. That is a
         // routing decision, not an error.
         setPhase('recovery');
-        setDetail(s.detail);
-        setLed({ connected: false });
       } else if (s.state === 'connecting') {
         setPhase(/scan/i.test(s.detail) ? 'scan' : 'connecting');
-        setDetail(s.detail || 'Connecting…');
       } else if (s.state === 'error' || s.state === 'disconnected') {
         setPhase('error');
-        setErrMsg(s.detail || (s.state === 'disconnected' ? 'Connection lost' : 'Could not connect'));
-        setLed({ connected: false });
+        setErrMsg(friendlyBleError(s.detail));
       }
     });
     connect().catch(() => { /* status listener shows the error */ });
@@ -124,75 +121,60 @@ export default function Pair() {
     connect().catch(() => {});
   };
 
+  const header = <ScreenHeader close />;
+  const art = isTablet ? 170 : 140;
+
+  if (phase === 'success') {
+    return (
+      <Moment
+        header={header} title="Your keys light up!"
+        art={<Maestro mood="cheer" size={art} bg={colors.selGreen} ring={5} ringColor={colors.green} float />}
+        body="Next, line the lights up with your keys. It takes about a minute."
+        actions={<>
+          <PPButton label="Line up the lights" size="md" variant="green" onPress={() => go('calibration')} />
+          <PPButton label="Later" size="md" variant="ghost" onPress={() => go('home')} />
+        </>}
+      >
+        <View style={{ width: '100%', marginTop: 4 }}>
+          <Piano low={60} high={84} lit={sweep} height={isTablet ? 130 : 84} interactive={false} hideNoteNames />
+        </View>
+      </Moment>
+    );
+  }
+
+  if (phase === 'recovery') {
+    return (
+      <Moment
+        header={header} title="Your light strip needs an update"
+        art={<Maestro mood="teach" size={art} bg={colors.selGold} ring={5} ringColor={colors.gold} float />}
+        body="We found it, but it can't light your keys until its software is installed."
+        actions={<>
+          <PPButton label="Update" size="md" variant="sky" onPress={() => go('firmwareUpdate', { device: bleDevice })} />
+          <PPButton label="Not now" size="md" variant="ghost" onPress={() => go('home')} />
+        </>}
+      />
+    );
+  }
+
+  if (phase === 'error') {
+    return (
+      <Moment
+        header={header} title="No light strip connected"
+        art={<Maestro mood="confused" size={art} bg={colors.surface2} />}
+        body={errMsg}
+        actions={<>
+          <PPButton label="Try again" size="md" variant="sky" onPress={retry} />
+          <PPButton label="Play without it" size="md" variant="ghost" onPress={() => go('home')} />
+        </>}
+      />
+    );
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Pressable onPress={back} style={{ padding: 14, alignSelf: 'flex-start' }}>
-        <Icon name="close" size={26} color={colors.inkSoft} />
-      </Pressable>
-
-      <ScrollFit pad={28} style={{ gap: 14 }}>
-        {(phase === 'scan' || phase === 'connecting') && (
-          <>
-            <Radar />
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 26, color: colors.ink }}>
-              {phase === 'connecting' ? 'Connecting…' : 'Looking for your LED strip…'}
-            </Text>
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkFaint }}>
-              {phase === 'connecting' ? detail : "Make sure it's powered on and nearby"}
-            </Text>
-          </>
-        )}
-
-        {phase === 'error' && (
-          <>
-            <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="bluetooth" size={40} color={colors.inkFaint} />
-            </View>
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>No board connected</Text>
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkFaint, textAlign: 'center', maxWidth: 460 }}>
-              {errMsg || 'Could not find your LED strip.'} Power it on, keep it nearby, and make sure Bluetooth is on.
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 12, marginTop: 6 }}>
-              <PPButton label="Try again" size="md" variant="sky" onPress={retry} />
-              <PPButton label="Not now" size="md" variant="ghost" onPress={() => go('home')} />
-            </View>
-          </>
-        )}
-
-        {phase === 'recovery' && (
-          <>
-            <Maestro mood="teach" size={110} bg={colors.selGold} ring={5} ringColor={colors.gold} float />
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>
-              Your module needs firmware
-            </Text>
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkFaint, textAlign: 'center', maxWidth: 480 }}>
-              {detail || 'Found it in recovery mode.'} It can’t light your keys yet — send it
-              the controller firmware and it will be ready.
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 12, marginTop: 6 }}>
-              <PPButton
-                label="Update module" size="md" variant="sky"
-                onPress={() => go('firmwareUpdate', { device: bleDevice })}
-              />
-              <PPButton label="Not now" size="md" variant="ghost" onPress={() => go('home')} />
-            </View>
-          </>
-        )}
-
-        {phase === 'success' && (
-          <>
-            <Maestro mood="cheer" size={120} bg={colors.selGreen} ring={5} ringColor={colors.green} float />
-            <Text style={{ fontFamily: Fonts.family.black, fontSize: 26, color: colors.ink }}>Your keys light up! 🎉</Text>
-            <View style={{ width: 460, maxWidth: '100%' }}>
-              <Piano low={60} high={84} lit={sweep} height={120} interactive={false} />
-            </View>
-            <View style={{ flexDirection: 'row', gap: 12, marginTop: 6 }}>
-              <PPButton label="Calibrate" size="md" variant="sky" onPress={() => go('calibration')} />
-              <PPButton label="Done" size="md" variant="green" onPress={() => go('home')} />
-            </View>
-          </>
-        )}
-      </ScrollFit>
-    </View>
+    <Moment
+      header={header} art={<Radar />}
+      title={phase === 'connecting' ? 'Connecting…' : 'Looking for your light strip…'}
+      body={phase === 'connecting' ? 'Found it. Keep your phone close.' : 'Make sure it has power and is within a few steps of your phone.'}
+    />
   );
 }

@@ -26,7 +26,7 @@ jest.mock('../theme/AppTheme', () => ({
 }));
 
 jest.mock('../state/AppState', () => ({ useApp: () => ({ setLed: jest.fn() }) }));
-jest.mock('../nav/Router', () => ({ useRouter: () => ({ go: mockGo, back: jest.fn() }) }));
+jest.mock('../nav/Router', () => ({ useRouter: () => ({ go: jest.fn(), replace: mockGo, back: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));

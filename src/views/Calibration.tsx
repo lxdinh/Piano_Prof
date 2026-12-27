@@ -10,18 +10,18 @@
 // it, and record the pair. Three anchors along the strip pin down both where it
 // starts and how its LED pitch lines up with the keys.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text } from 'react-native';
 import { useAppTheme } from '../theme/AppTheme';
 import { useApp } from '../state/AppState';
 import { useHardware } from '../state/HardwareProvider';
 import { useRouter } from '../nav/Router';
+import { useStage } from '../theme/responsive';
 import { Fonts } from '../theme/tokens';
 import Icon from '../ui/Icon';
 import Maestro from '../ui/Maestro';
 import PPButton from '../ui/PPButton';
 import Piano from '../ui/Piano';
-import ScrollFit from '../ui/ScrollFit';
+import Screen, { Moment, ScreenHeader } from '../ui/Screen';
 import * as pianoEngine from '../audio/pianoEngine';
 import { CAL_POSITIONS, CAL_STEPS } from '../ble/constants';
 import {
@@ -33,17 +33,17 @@ import { KEY_LOW_MIDI, KEY_HIGH_MIDI, noteToMidi } from '../lesson1/data';
 const FALLBACK_LED_COUNT = 60;
 
 const PROMPT = [
-  'Press the key directly under the lit dot at the LEFT end of your strip.',
-  'Now the key under the lit dot in the MIDDLE.',
-  'Last one — the key under the dot at the RIGHT end.',
+  'One light is on at the left end of your strip. Press the key right under it.',
+  'Now a light in the middle. Press the key under it.',
+  'Last one, at the right end. Press the key under it.',
 ];
 
 export default function Calibration() {
   const { colors } = useAppTheme();
   const { setLed } = useApp();
   const { hw, status } = useHardware();
-  const { go, back } = useRouter();
-  const insets = useSafeAreaInsets();
+  const { replace } = useRouter();
+  const { isTablet } = useStage();
 
   const [step, setStep] = useState(0);
   const [anchors, setAnchors] = useState<CalibrationAnchor[]>([]);
@@ -87,7 +87,7 @@ export default function Calibration() {
   const finish = useCallback(async () => {
     if (!anchorsUsable(anchorsRef.current)) {
       // Two presses on the same key, or right-to-left, cannot describe a strip.
-      setError('Those presses don’t line up left-to-right. Start again and press one key per dot, working across the strip.');
+      setError('Those keys don’t line up left-to-right. Start again: one key per light, moving from left to right.');
       anchorsRef.current = [];
       setAnchors([]);
       stepRef.current = 0;
@@ -96,8 +96,9 @@ export default function Calibration() {
     }
     await saveAnchors(anchorsRef.current);
     setLed({ calibrated: true });
-    go('ledSettings');
-  }, [go, setLed]);
+    // Replaced, not stacked: going back should not land in a finished setup.
+    replace('ledSettings');
+  }, [replace, setLed]);
 
   const restart = useCallback(async () => {
     await clearAnchors();
@@ -109,87 +110,64 @@ export default function Calibration() {
     setLed({ calibrated: false });
   }, [setLed]);
 
+  if (done) {
+    return (
+      <Moment
+        header={<ScreenHeader />} title="All three dots recorded"
+        art={<Maestro mood="cheer" size={isTablet ? 170 : 140} bg={colors.selGreen} ring={5} ringColor={colors.green} float />}
+        body="Save it, and lessons will light exactly the right keys."
+        actions={<>
+          <PPButton label="Finish" size="md" variant="green" onPress={finish} />
+          <PPButton label="Start over" size="md" variant="ghost" onPress={restart} />
+        </>}
+      />
+    );
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <Pressable onPress={back} style={{ padding: 14, alignSelf: 'flex-start' }}>
-        <Icon name="chevronLeft" size={28} color={colors.ink} />
-      </Pressable>
-
-      <ScrollFit pad={26} style={{ gap: 14 }}>
-        {/* stepper */}
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 4 }}>
-          {Array.from({ length: CAL_STEPS + 1 }, (_, i) => (
-            <View key={i} style={{
-              width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
-              backgroundColor: i < step ? colors.green : i === step ? colors.sky : colors.surface2,
-              borderWidth: 2, borderColor: i <= step ? 'transparent' : colors.line,
-            }}>
-              {i < step
-                ? <Icon name="check" size={16} color="#fff" />
-                : <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: i === step ? '#fff' : colors.inkFaint }}>{i + 1}</Text>}
-            </View>
-          ))}
-        </View>
-
-        {done
-          ? <Maestro mood="cheer" size={110} bg={colors.selGreen} ring={5} ringColor={colors.green} float />
-          : <Maestro mood="teach" size={96} bg={colors.surface2} float />}
-
-        <Text style={{ fontFamily: Fonts.family.black, fontSize: 26, color: colors.ink }}>
-          {done ? 'All set!' : `Dot ${step + 1} of ${CAL_STEPS}`}
-        </Text>
-        <Text style={{
-          fontFamily: Fonts.family.bold, fontSize: 15, color: colors.inkSoft,
-          textAlign: 'center', maxWidth: 460,
-        }}>
-          {done
-            ? 'Your strip is lined up with your keys. Lessons will light the right notes now.'
-            : PROMPT[step]}
-        </Text>
-
-        {!live && !done && (
-          <Text style={{
-            fontFamily: Fonts.family.bold, fontSize: 13, color: colors.gold,
-            textAlign: 'center', maxWidth: 460,
-          }}>
-            No board connected — nothing will light up. You can still tap the keys
-            below to record a mapping, but connecting first is much easier.
-          </Text>
-        )}
-
-        {error && (
-          <Text style={{
-            fontFamily: Fonts.family.bold, fontSize: 14, color: colors.error,
-            textAlign: 'center', maxWidth: 460,
-          }}>
-            {error}
-          </Text>
-        )}
-
-        {!done && (
-          <View style={{ width: 560, maxWidth: '100%' }}>
-            <Piano
-              low={KEY_LOW_MIDI} high={KEY_HIGH_MIDI} lit={{}} height={130} interactive
-              onPlay={(m) => { pianoEngine.playMidi(m).catch(() => {}); record(m); }}
-            />
+    <Screen title="Line up the lights" contentStyle={{ justifyContent: 'space-between', gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+        <Maestro mood="teach" size={isTablet ? 130 : 96} bg={colors.surface2} float />
+        <View style={{ flex: 1, gap: 8 }}>
+          {/* One dot per key press, matching the three lights on the strip. */}
+          <View style={{ flexDirection: 'row', gap: 8 }} accessible accessibilityLabel={`Dot ${step + 1} of ${CAL_STEPS}`}>
+            {Array.from({ length: CAL_STEPS }, (_, i) => (
+              <View key={i} style={{
+                width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
+                backgroundColor: i < step ? colors.green : i === step ? colors.sky : colors.surface2,
+                borderWidth: 2, borderColor: i <= step ? 'transparent' : colors.line,
+              }}>
+                {i < step
+                  ? <Icon name="check" size={15} color="#fff" />
+                  : <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: i === step ? '#fff' : colors.inkFaint }}>{i + 1}</Text>}
+              </View>
+            ))}
           </View>
-        )}
-
-        <View style={{ flexDirection: 'row', gap: 12, marginTop: 6 }}>
-          {done ? (
-            <>
-              <PPButton label="Finish" size="lg" variant="green" onPress={finish} />
-              <PPButton label="Start over" size="lg" variant="ghost" onPress={restart} />
-            </>
-          ) : (
-            <PPButton
-              label={anchors.length ? 'Start over' : 'Skip for now'}
-              size="lg" variant="ghost"
-              onPress={anchors.length ? restart : () => go('ledSettings')}
-            />
+          <Text style={{ fontFamily: Fonts.family.heavy, fontSize: isTablet ? 22 : 17, lineHeight: isTablet ? 30 : 23, color: colors.ink }}>
+            {PROMPT[step]}
+          </Text>
+          {!live && (
+            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13.5, color: colors.goldInk }}>
+              No board connected, so no light will come on. Connect your light strip first, then come back here.
+            </Text>
+          )}
+          {error && (
+            <Text accessibilityLiveRegion="polite" style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.errorInk }}>{error}</Text>
           )}
         </View>
-      </ScrollFit>
-    </View>
+      </View>
+
+      <Piano
+        low={KEY_LOW_MIDI} high={KEY_HIGH_MIDI} lit={{}} height={isTablet ? 220 : 122} interactive
+        onPlay={(m) => { pianoEngine.playMidi(m).catch(() => {}); record(m); }}
+      />
+
+      <View style={{ flexDirection: 'row' }}>
+        <PPButton
+          label={anchors.length ? 'Start over' : 'Skip for now'} size="sm" variant="ghost"
+          onPress={anchors.length ? restart : () => replace('ledSettings')}
+        />
+      </View>
+    </Screen>
   );
 }

@@ -45,11 +45,11 @@ export type OtaPhase =
 
 export const OTA_PHASE_LABEL: Record<OtaPhase, string> = {
   idle:         'Ready',
-  handshaking:  'Talking to your module…',
-  preparing:    'Preparing the module…',
-  transferring: 'Sending firmware…',
-  verifying:    'Checking the firmware…',
-  rebooting:    'Restarting your module…',
+  handshaking:  'Talking to your light strip…',
+  preparing:    'Preparing the strip…',
+  transferring: 'Sending the update…',
+  verifying:    'Checking the update…',
+  rebooting:    'Restarting the strip…',
   done:         'Update complete',
   failed:       'Update failed',
 };
@@ -98,7 +98,7 @@ class FrameQueue {
       const timer = setTimeout(() => {
         this.waiter = null;
         reject(
-          new OtaError('The module stopped responding. Move closer and try again.'),
+          new OtaError('The light strip stopped responding. Move closer and try again.'),
         );
       }, timeoutMs);
 

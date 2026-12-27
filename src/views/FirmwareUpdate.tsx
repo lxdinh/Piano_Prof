@@ -5,17 +5,18 @@
 // Settings. The transfer itself lives in src/ble/ota.ts; this screen is the
 // picker, the progress and the plain-language failure messages.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { Device } from 'react-native-ble-plx';
 import { useAppTheme } from '../theme/AppTheme';
-import { useRouter } from '../nav/Router';
+import { useHardwareBack, useRouter } from '../nav/Router';
+import { useStage } from '../theme/responsive';
 import { Fonts } from '../theme/tokens';
 import Icon from '../ui/Icon';
 import Maestro from '../ui/Maestro';
 import PPButton from '../ui/PPButton';
-import ScrollFit from '../ui/ScrollFit';
+import { Moment, ScreenHeader } from '../ui/Screen';
 import { ProgressBar } from '../ui/atoms';
 import { base64ToBytes } from '../ble/base64';
 import { OtaSession, OtaProgress, OTA_PHASE_LABEL, OtaError } from '../ble/ota';
@@ -25,7 +26,8 @@ const fmtKb = (n: number) => `${Math.round(n / 1024)} KB`;
 
 export default function FirmwareUpdate() {
   const { colors } = useAppTheme();
-  const { params, back, go, toast } = useRouter();
+  const { params, go, toast } = useRouter();
+  const { isTablet } = useStage();
   // Prefer the provider's live handle. A Device passed through route params is
   // only as good as whoever owned it — which is exactly how this screen used to
   // receive an already-cancelled connection.
@@ -57,7 +59,7 @@ export default function FirmwareUpdate() {
       setImage(base64ToBytes(b64));
       setFileName(asset.name ?? 'firmware.bin');
     } catch {
-      setError("Couldn't read that file. Try copying it somewhere local first.");
+      setError("That file couldn't be opened. Save it to your phone first, then choose it again.");
     }
   }, []);
 
@@ -69,9 +71,9 @@ export default function FirmwareUpdate() {
     try {
       // `run` resolves false when the user cancelled — congratulating them on an
       // update they just stopped is worse than saying nothing.
-      if (await session.run(image, setProgress)) toast('Module updated 🎉');
+      if (await session.run(image, setProgress)) toast('Light strip updated');
     } catch (e) {
-      setError(e instanceof OtaError ? e.message : String(e));
+      setError(e instanceof OtaError ? e.message : 'The update stopped before it finished. Keep your phone close to the strip and try again.');
     }
   }, [device, image, toast]);
 
@@ -80,21 +82,21 @@ export default function FirmwareUpdate() {
   // meant force-quitting the app.
   const cancel = useCallback(() => { sessionRef.current?.cancel(); }, []);
 
+  // Android's back button would leave mid-transfer and abort it. While data is
+  // on its way, the Cancel button is the only way out.
+  useHardwareBack(() => busy);
+
+  const art = isTablet ? 160 : 128;
+
   // ── no board handed in ──
   if (!device) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <Pressable onPress={back} style={{ padding: 14, alignSelf: 'flex-start' }}>
-          <Icon name="close" size={26} color={colors.inkSoft} />
-        </Pressable>
-        <ScrollFit pad={28} style={{ gap: 12 }}>
-          <Icon name="bluetooth" size={40} color={colors.inkFaint} />
-          <Text style={{ fontFamily: Fonts.family.black, fontSize: 22, color: colors.ink }}>
-            Connect your module first
-          </Text>
-          <PPButton label="Find my module" size="md" variant="sky" onPress={() => go('pair')} />
-        </ScrollFit>
-      </View>
+      <Moment
+        header={<ScreenHeader close />} title="Connect your light strip first"
+        art={<Maestro mood="teach" size={art} bg={colors.surface2} />}
+        body="The update is sent over Bluetooth, so the strip has to be connected."
+        actions={<PPButton label="Connect" size="md" variant="sky" onPress={() => go('pair')} />}
+      />
     );
   }
 
@@ -103,100 +105,53 @@ export default function FirmwareUpdate() {
     ? Math.round((progress.bytesSent / progress.totalBytes) * 100) : 0;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      {!busy && (
-        <Pressable onPress={back} style={{ padding: 14, alignSelf: 'flex-start' }}>
-          <Icon name="close" size={26} color={colors.inkSoft} />
-        </Pressable>
+    <Moment
+      header={busy ? undefined : <ScreenHeader close />}
+      title={done ? 'Light strip updated' : busy ? 'Updating your light strip' : 'Update your light strip'}
+      art={<Maestro mood={done ? 'trophy' : error ? 'confused' : 'teach'} size={art} bg={colors.surface2} float={!busy} />}
+      body={done ? 'It restarts by itself. Connect it again to carry on.'
+        : busy ? 'Keep your phone close and leave the strip switched on.'
+          : 'Choose the update file (firmware.bin) you were sent for your strip.'}
+      actions={done ? (
+        <PPButton label="Connect" size="md" variant="green" onPress={() => go('pair')} />
+      ) : busy ? (
+        <PPButton label="Cancel update" size="sm" variant="ghost" onPress={cancel} />
+      ) : (
+        <>
+          {image && <PPButton label="Install update" size="md" variant="green" onPress={flash} />}
+          <PPButton
+            label={image ? 'Choose another' : 'Choose file'}
+            size="md" variant={image ? 'ghost' : 'sky'} onPress={pick}
+          />
+        </>
+      )}
+    >
+      {image && !done && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Icon name="check" size={18} color={colors.greenInk} />
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: Fonts.family.bold, fontSize: 14, color: colors.ink }}>
+            {fileName}, {fmtKb(image.length)}
+          </Text>
+        </View>
       )}
 
-      <ScrollFit pad={24} style={{ gap: 12 }}>
-        <Maestro
-          mood={done ? 'trophy' : error ? 'confused' : 'teach'}
-          size={90} bg={colors.surface2} float={!busy}
-        />
-        <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>
-          {done ? 'Module updated!' : 'Update your module'}
-        </Text>
-
-        {!busy && !done && (
-          <Text style={{
-            fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkSoft,
-            textAlign: 'center', maxWidth: 520,
-          }}>
-            Pick the <Text style={{ color: colors.ink }}>firmware.bin</Text> built from
-            {' '}<Text style={{ color: colors.ink }}>firmware/controller</Text> — it lives in
-            {' '}.pio/build/controller_v2/ after running <Text style={{ color: colors.ink }}>pio run</Text>.
-          </Text>
-        )}
-
-        {/* chosen file */}
-        {image && !done && (
-          <View style={{
-            flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14,
-            backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.line,
-          }}>
-            <Icon name="check" size={18} color={colors.green} />
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.ink }}>
-              {fileName} · {fmtKb(image.length)}
-            </Text>
-          </View>
-        )}
-
-        {/* progress */}
-        {progress && !done && (
-          <View style={{ width: 460, maxWidth: '100%', gap: 6 }}>
-            <ProgressBar value={pct} height={12} color={colors.sky} />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      {progress && !done && (
+        <View style={{ width: '100%', maxWidth: 460, gap: 6 }} accessibilityLiveRegion="polite">
+          <ProgressBar value={pct} height={12} color={colors.sky} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }}>{OTA_PHASE_LABEL[progress.phase]}</Text>
+            {progress.phase === 'transferring' && (
               <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkSoft }}>
-                {OTA_PHASE_LABEL[progress.phase]}
+                {pct}%{progress.etaSeconds != null ? `, about ${progress.etaSeconds}s left` : ''}
               </Text>
-              <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkFaint }}>
-                {progress.phase === 'transferring'
-                  ? `${pct}%${progress.etaSeconds != null ? ` · ${progress.etaSeconds}s left` : ''}`
-                  : ''}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {busy && (
-          <>
-            <Text style={{ fontFamily: Fonts.family.bold, fontSize: 13, color: colors.inkFaint, textAlign: 'center' }}>
-              Keep the phone close and leave the module powered.
-            </Text>
-            <PPButton label="Cancel update" size="sm" variant="ghost" onPress={cancel} />
-          </>
-        )}
-
-        {error && (
-          <Text style={{
-            fontFamily: Fonts.family.bold, fontSize: 14, color: colors.error,
-            textAlign: 'center', maxWidth: 520,
-          }}>
-            {error}
-          </Text>
-        )}
-
-        {/* actions */}
-        {!busy && (
-          <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
-            {done ? (
-              <PPButton label="Done" size="md" variant="green" onPress={() => go('pair')} />
-            ) : (
-              <>
-                <PPButton
-                  label={image ? 'Choose another' : 'Choose firmware'}
-                  size="md" variant={image ? 'ghost' : 'sky'} onPress={pick}
-                />
-                {image && (
-                  <PPButton label="Flash module" size="md" variant="green" onPress={flash} />
-                )}
-              </>
             )}
           </View>
-        )}
-      </ScrollFit>
-    </View>
+        </View>
+      )}
+
+      {error && (
+        <Text accessibilityLiveRegion="polite" style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.errorInk }}>{error}</Text>
+      )}
+    </Moment>
   );
 }

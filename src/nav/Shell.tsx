@@ -33,21 +33,21 @@ function RailButton({ icon, label, active, onPress, color, iconSize, showLabel, 
   return (
     <Pressable
       onPress={onPress}
-      accessibilityLabel={label}
+      accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: !!active }}
       style={{
         width, minHeight: height, alignItems: 'center', justifyContent: 'center',
         gap: 2, borderRadius: 12, paddingVertical: showLabel ? 8 : 0,
         backgroundColor: active ? colors.navActive : 'transparent',
       }}
     >
-      <Icon name={icon} size={iconSize} color={active ? colors.skyDeep : color} />
+      <Icon name={icon} size={iconSize} color={active ? colors.skyInk : color} />
       {/* Tab labels are the tightest text in the app and the most translated:
           "Practice" becomes "Luyện tập" / "S'exercer" / "Einstellungen". At a
           fixed 11px those ellipsised into nonsense, so let them shrink. */}
       {showLabel && (
         <Text
           numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
-          style={{ fontSize: 11, fontFamily: Fonts.family.bold, color: active ? colors.skyDeep : color }}
+          style={{ fontSize: 11, fontFamily: Fonts.family.bold, color: active ? colors.skyInk : color }}
         >
           {label}
         </Text>
@@ -68,7 +68,7 @@ export default function Shell({ active, children, scroll = true, title, sub }: {
 }) {
   const { colors } = useAppTheme();
   const { go } = useRouter();
-  const { activeProfile, premium, led } = useApp();
+  const { activeProfile, premium, led, streak } = useApp();
   const { isTablet } = useStage();
   const tr = useT();
   const p = activeProfile;
@@ -79,7 +79,7 @@ export default function Shell({ active, children, scroll = true, title, sub }: {
   const logoSz = isTablet ? 46 : 38;
   const btnIcon = isTablet ? 26 : 22;
   const btnW = isTablet ? railW - 10 : 44;
-  const btnH = isTablet ? 52 : 40;
+  const btnH = isTablet ? 52 : 44;
   const railPadV = isTablet ? 14 : 8;
   const utilIcon = isTablet ? 24 : 20;
   const avatarSz = isTablet ? 44 : 38;
@@ -117,7 +117,7 @@ export default function Shell({ active, children, scroll = true, title, sub }: {
         </View>
         <View style={{ gap: 4, alignItems: 'center' }}>
           {/* Bluetooth carries a green dot when a real board is linked (see Pair). */}
-          <Pressable onPress={() => go('pair')} style={{ width: btnW, height: btnH, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }}>
+          <Pressable onPress={() => go('pair')} accessibilityRole="button" accessibilityLabel={led.connected ? 'Piano lights, connected' : 'Connect piano lights'} style={{ width: btnW, height: btnH, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }}>
             <Icon name="bluetooth" size={utilIcon} color={led.connected ? colors.sky : colors.inkFaint} />
             {led.connected && (
               <View style={{
@@ -126,7 +126,7 @@ export default function Shell({ active, children, scroll = true, title, sub }: {
               }} />
             )}
           </Pressable>
-          <Pressable onPress={() => go('settings')} style={{ width: btnW, height: btnH, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }}>
+          <Pressable onPress={() => go('settings')} accessibilityRole="button" accessibilityLabel={tr('nav.settings')} style={{ width: btnW, height: btnH, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }}>
             <Icon name="gear" size={utilIcon} color={colors.inkFaint} />
           </Pressable>
         </View>
@@ -139,7 +139,7 @@ export default function Shell({ active, children, scroll = true, title, sub }: {
           flexDirection: 'row', alignItems: 'center', paddingHorizontal: headPadH, paddingVertical: headPadV,
           gap: 10, borderBottomWidth: 2, borderBottomColor: colors.line,
         }}>
-          <Maestro mood={p?.avatar ?? 'cool'} size={avatarSz} bg={p?.bg ?? colors.surface2} fit="head" ring={2.5} ringColor={colors.sky} onPress={() => go('who')} />
+          <Maestro mood={p?.avatar ?? 'cool'} size={avatarSz} bg={p?.bg ?? colors.surface2} fit="head" ring={2.5} ringColor={colors.sky} onPress={() => go('who')} label={tr('settings.switchProfile')} />
           {/* flexShrink so a long greeting yields space to the stat chips on a
               narrow canvas instead of pushing them off the row. */}
           <View style={{ flexShrink: 1 }}>
@@ -151,7 +151,7 @@ export default function Shell({ active, children, scroll = true, title, sub }: {
             </Text>
             <Text
               numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}
-              style={{ fontFamily: Fonts.family.bold, fontSize: 11.5, color: colors.inkFaint, marginTop: 2 }}
+              style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkFaint }}
             >
               {sub ?? tr('home.ready')}
             </Text>
@@ -163,7 +163,7 @@ export default function Shell({ active, children, scroll = true, title, sub }: {
                 totals live in the Shop, so the bar stops stealing room from the
                 lessons and practice content underneath. Hearts still appear in
                 the lesson topbar, where they actually matter. */}
-            <StatChip kind="streak" value={p?.streak ?? 0} onPress={() => go('streak')} />
+            <StatChip kind="streak" value={streak} onPress={() => go('streak')} />
             {/* XP abbreviated on the phone canvas so four-digit totals don't
                 crowd the header (prototype PhHeader). */}
             <StatChip kind="xp" value={isTablet ? (p?.xp ?? 0) : shortXp(p?.xp ?? 0)} />
@@ -174,7 +174,7 @@ export default function Shell({ active, children, scroll = true, title, sub }: {
             )}
             {!premium && (
               <Pressable
-                onPress={() => go('paywall')}
+                onPress={() => go('paywall')} accessibilityRole="button" accessibilityLabel={tr('up.goPremium')}
                 style={{
                   flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6, paddingHorizontal: 12,
                   borderRadius: 999, backgroundColor: colors.gold,

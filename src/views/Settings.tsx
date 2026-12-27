@@ -1,7 +1,6 @@
 // Piano Professor — Settings: language, goal, sound, appearance, hardware, account.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, Switch } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, Text, Pressable, Switch } from 'react-native';
 import { useAppTheme } from '../theme/AppTheme';
 import { useApp } from '../state/AppState';
 import { useRouter } from '../nav/Router';
@@ -9,12 +8,11 @@ import { Fonts } from '../theme/tokens';
 import Icon, { IconName } from '../ui/Icon';
 import LangDropdown from '../ui/LangDropdown';
 import { Card } from '../ui/atoms';
-import * as ambientAudio from '../audio/ambient';
-import * as pianoEngine from '../audio/pianoEngine';
+import Screen from '../ui/Screen';
+import { ledThemeById } from '../theme/ledThemes';
 import {
   isReminderOn, setReminder, getReminderHour, formatHour, REMINDER_HOURS,
 } from '../notifications/reminders';
-import { Audio } from 'expo-av';
 import Constants from 'expo-constants';
 import { useAccount } from '../account/AccountProvider';
 import { getOmrServer } from '../omr/omrConfig';
@@ -34,20 +32,21 @@ const TAP_WINDOW_MS = 2000;
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const { colors } = useAppTheme();
   return (
-    <View style={{ gap: 8 }}>
-      <Text style={{ fontFamily: Fonts.family.black, fontSize: 13, color: colors.inkFaint, textTransform: 'uppercase', letterSpacing: 0.8 }}>{title}</Text>
-      <Card pad={14}>{children}</Card>
+    <View style={{ gap: 6 }}>
+      <Text accessibilityRole="header" style={{ fontFamily: Fonts.family.black, fontSize: 16, color: colors.ink, marginLeft: 4 }}>{title}</Text>
+      <Card pad={0} style={{ borderRadius: 20, borderBottomWidth: 5, paddingHorizontal: 14, paddingVertical: 4 }}>{children}</Card>
     </View>
   );
 }
 
-function LinkRow({ icon, label, value, onPress }: { icon: IconName; label: string; value?: string; onPress?: () => void }) {
+function LinkRow({ icon, label, value, onPress }: { icon: IconName; label: string; value?: string; onPress: () => void }) {
   const { colors } = useAppTheme();
   return (
-    <Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 }}>
-      <Icon name={icon} size={22} color={colors.skyDeep} />
-      <Text style={{ flex: 1, fontFamily: Fonts.family.bold, fontSize: 16, color: colors.ink }}>{label}</Text>
-      {value && <Text style={{ fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkFaint }}>{value}</Text>}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50 }}>
+      <Icon name={icon} size={22} color={colors.skyInk} />
+      <Text numberOfLines={1} style={{ flex: 1, fontFamily: Fonts.family.bold, fontSize: 16, color: colors.ink }}>{label}</Text>
+      {value ? <Text numberOfLines={1} style={{ maxWidth: '45%', fontFamily: Fonts.family.bold, fontSize: 14, color: colors.inkFaint }}>{value}</Text> : null}
       <Icon name="chevronRight" size={20} color={colors.inkFaint} />
     </Pressable>
   );
@@ -56,22 +55,23 @@ function LinkRow({ icon, label, value, onPress }: { icon: IconName; label: strin
 function ToggleRow({ icon, label, value, onChange }: { icon: IconName; label: string; value: boolean; onChange: (v: boolean) => void }) {
   const { colors } = useAppTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
-      <Icon name={icon} size={22} color={colors.skyDeep} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50 }}>
+      <Icon name={icon} size={22} color={colors.skyInk} />
       <Text style={{ flex: 1, fontFamily: Fonts.family.bold, fontSize: 16, color: colors.ink }}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.green, false: colors.line }} thumbColor="#fff" />
+      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: colors.green, false: colors.line }} thumbColor="#fff" />
     </View>
   );
 }
 
 export default function Settings() {
   const { colors, isDark, toggle } = useAppTheme();
-  const { activeProfile, updateActive, muted, setMuted, ambient: backgroundMusic, setAmbient, led } = useApp();
-  const { go, back, toast } = useRouter();
-  const insets = useSafeAreaInsets();
+  const {
+    activeProfile, updateActive, muted, setMuted, ambient: backgroundMusic, setAmbient, voice, setVoice, led,
+  } = useApp();
+  const { go, toast } = useRouter();
   const tr = useT();
   const { account } = useAccount();
-  const accountLabel = account && !account.isAnonymous ? (account.email ?? 'Signed in') : 'Sign in to sync';
+  const accountLabel = account && !account.isAnonymous ? (account.email ?? 'Signed in') : 'Not signed in';
   const goalXp = activeProfile?.dailyGoalXp ?? 50;
   const [reminders, setReminders] = useState(false);
   const [reminderHour, setReminderHour] = useState(18);
@@ -111,114 +111,107 @@ export default function Settings() {
     />
   );
 
+  const pickHour = async (h: number) => { setReminderHour(h); await setReminder(true, h); };
+  const switchReminders = async (on: boolean) => {
+    setReminders(on);
+    const ok = await setReminder(on, reminderHour);
+    setReminders(ok);
+    // Refused by the phone: say so, or the switch just seems broken.
+    if (on && !ok) toast("Allow notifications in your phone's settings to get reminders");
+  };
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
-        <Pressable onPress={back} style={{ padding: 12 }}>
-          <Icon name="chevronLeft" size={28} color={colors.ink} />
-        </Pressable>
-        <Text style={{ fontFamily: Fonts.family.black, fontSize: 24, color: colors.ink }}>{tr('settings.title')}</Text>
-      </View>
+    <Screen title={tr('settings.title')}>
+      <View style={{ flexDirection: 'row', gap: 20, alignItems: 'flex-start' }}>
+        <View style={{ flex: 1, gap: 18 }}>
+          <Section title={tr('settings.lessonSound')}>
+            {/* Applied by <SoundSettings>, here and at every launch. */}
+            <ToggleRow icon="sound" label="Piano sounds" value={!muted} onChange={(v) => setMuted(!v)} />
+            <ToggleRow icon="mic" label={tr('settings.voice')} value={voice} onChange={setVoice} />
+            <ToggleRow icon="headphones" label={tr('settings.bgMusic')} value={backgroundMusic} onChange={setAmbient} />
+          </Section>
 
-      <ScrollView contentContainerStyle={{ padding: 22, paddingBottom: insets.bottom + 30 }}>
-        <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
-          <View style={{ flex: 1, minWidth: 320, gap: 18 }}>
-            <Section title={tr('settings.language')}>
-              <LangDropdown value={activeProfile?.lang ?? 'en'} onChange={(lang) => updateActive({ lang })} />
-            </Section>
-
-            <Section title={tr('settings.dailyGoal')}>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                {GOALS.map((g) => {
-                  const on = g.xp === goalXp;
+          <Section title={tr('settings.dailyGoal')}>
+            <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 10 }}>
+              {GOALS.map((g) => {
+                const on = g.xp === goalXp;
+                return (
+                  <Pressable key={g.xp} onPress={() => updateActive({ dailyGoalXp: g.xp })}
+                    accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${tr(g.key)}, ${g.xp} XP a day`}
+                    style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 14, backgroundColor: on ? colors.selGreen : colors.surface2, borderWidth: 2, borderColor: on ? colors.green : 'transparent' }}>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontFamily: Fonts.family.black, fontSize: 14, color: colors.ink }}>{tr(g.key)}</Text>
+                    <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkSoft }}>{g.xp} XP</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <ToggleRow icon="bell" label={reminders ? `${tr('settings.reminders')}, ${formatHour(reminderHour)}` : tr('settings.reminders')} value={reminders} onChange={(v) => { void switchReminders(v); }} />
+            {/* Choosing the practice time is the point: a specific committed
+                time ("I practise at 5 PM") follows through far better than a
+                vague intention to practise. */}
+            {reminders && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 }}>
+                {REMINDER_HOURS.map((h) => {
+                  const on = h === reminderHour;
                   return (
-                    <Pressable key={g.xp} onPress={() => updateActive({ dailyGoalXp: g.xp })} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: on ? colors.selGreen : colors.surface2, borderWidth: 2, borderColor: on ? colors.green : 'transparent' }}>
-                      <Text style={{ fontFamily: Fonts.family.black, fontSize: 14, color: colors.ink }}>{tr(g.key)}</Text>
-                      <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkFaint }}>{g.xp} XP</Text>
+                    <Pressable
+                      key={h} onPress={() => { void pickHour(h); }} hitSlop={4}
+                      accessibilityRole="radio" accessibilityState={{ checked: on }}
+                      style={{
+                        paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 2,
+                        backgroundColor: on ? colors.selGreen : colors.surface2, borderColor: on ? colors.green : colors.line,
+                      }}
+                    >
+                      <Text style={{ fontFamily: Fonts.family.black, fontSize: 13, color: on ? colors.greenInk : colors.inkSoft }}>{formatHour(h)}</Text>
                     </Pressable>
                   );
                 })}
               </View>
-            </Section>
-
-            <Section title={tr('settings.lessonSound')}>
-              <ToggleRow icon="sound" label="Sound effects" value={!muted} onChange={(v) => { setMuted(!v); pianoEngine.setPianoEnabled(v); ambientAudio.setMuted(!v); }} />
-              <ToggleRow icon="headphones" label={tr('settings.bgMusic')} value={backgroundMusic} onChange={(v) => { setAmbient(v); ambientAudio.setEnabled(v); }} />
-              <ToggleRow icon="bell" label={`${tr('settings.reminders')} · ${formatHour(reminderHour)}`} value={reminders} onChange={async (v) => { setReminders(v); const ok = await setReminder(v, reminderHour); setReminders(ok); }} />
-              {/* Choosing the practice time is the point: a specific committed
-                  time ("I practise at 5 PM") follows through far better than a
-                  vague intention to practise. */}
-              {reminders && (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 14, paddingBottom: 12 }}>
-                  {REMINDER_HOURS.map((h) => (
-                    <Pressable
-                      key={h}
-                      onPress={async () => { setReminderHour(h); await setReminder(true, h); }}
-                      style={{
-                        paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
-                        backgroundColor: h === reminderHour ? colors.green : colors.surface2,
-                        borderWidth: 2, borderColor: h === reminderHour ? colors.green : colors.line,
-                      }}
-                    >
-                      <Text style={{
-                        fontFamily: Fonts.family.black, fontSize: 13,
-                        color: h === reminderHour ? '#fff' : colors.inkSoft,
-                      }}>
-                        {formatHour(h)}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-            </Section>
-
-            <Section title="Appearance">
-              <ToggleRow icon="moon" label="Dark mode" value={isDark} onChange={() => toggle()} />
-            </Section>
-          </View>
-
-          <View style={{ flex: 1, minWidth: 320, gap: 18 }}>
-            <Section title={tr('settings.hardware')}>
-              <LinkRow icon="bluetooth" label={tr('set.ledStrip')} value={led.connected ? tr('set.connected') : tr('set.notConnected')} onPress={() => go('pair')} />
-              <LinkRow icon="sparkle" label={tr('set.ledThemesShort')} value={led.theme} onPress={() => go('ledSettings')} />
-              <LinkRow icon="target" label={tr('set.recalibrate')} onPress={() => go('calibration')} />
-              {/* Dev builds keep the scan-server row where it always was; once
-                  developer options are on it lives in its own section below. */}
-              {__DEV__ && !devOptions && scanServerRow}
-            </Section>
-
-            <Section title={tr('settings.account')}>
-              <LinkRow icon="user" label={tr('set.cloudSync')} value={accountLabel} onPress={() => go('account')} />
-              <LinkRow icon="crown" label={tr('settings.subscription')} onPress={() => go('manageSub')} />
-              <LinkRow icon="swap" label={tr('settings.switchProfile')} onPress={() => go('who')} />
-            </Section>
-
-            <Section title="Privacy">
-              <LinkRow
-                icon="mic" label="Microphone" value="On-device only"
-                onPress={async () => {
-                  const res = await Audio.requestPermissionsAsync();
-                  toast(res.granted ? 'Microphone enabled — Maestro can hear you play' : 'Microphone stays off — enable it in system settings');
-                }}
-              />
-            </Section>
-
-            {devOptions && (
-              <Section title={tr('set.developer')}>
-                {scanServerRow}
-              </Section>
             )}
-          </View>
+          </Section>
+
+          <Section title={tr('settings.language')}>
+            <View style={{ paddingVertical: 10 }}>
+              <LangDropdown value={activeProfile?.lang ?? 'en'} onChange={(lang) => updateActive({ lang })} />
+            </View>
+          </Section>
         </View>
 
-        {/* About. Deliberately quiet: it is a version label first, and the
-            seven-tap developer toggle second. */}
-        <Pressable onPress={onVersionTap} hitSlop={8} style={{ alignSelf: 'center', marginTop: 26, paddingVertical: 8, paddingHorizontal: 16 }}>
-          <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkFaint }}>
-            {`Piano Professor v${APP_VERSION}`}
-          </Text>
-        </Pressable>
-      </ScrollView>
-    </View>
+        <View style={{ flex: 1, gap: 18 }}>
+          <Section title={tr('settings.hardware')}>
+            <LinkRow icon="bluetooth" label={tr('set.ledStrip')} value={led.connected ? tr('set.connected') : tr('set.notConnected')} onPress={() => go('pair')} />
+            <LinkRow icon="sparkle" label={tr('set.ledThemesShort')} value={ledThemeById(led.theme).name} onPress={() => go('ledSettings')} />
+            <LinkRow icon="target" label={tr('set.recalibrate')} onPress={() => go('calibration')} />
+            {/* Dev builds keep the scan-server row where it always was; once
+                developer options are on it lives in its own section below. */}
+            {__DEV__ && !devOptions && scanServerRow}
+          </Section>
+
+          <Section title={tr('settings.account')}>
+            <LinkRow icon="user" label={tr('settings.account')} value={accountLabel} onPress={() => go('account')} />
+            <LinkRow icon="crown" label={tr('settings.subscription')} onPress={() => go('manageSub')} />
+            <LinkRow icon="swap" label={tr('settings.switchProfile')} onPress={() => go('who')} />
+          </Section>
+
+          <Section title={tr('settings.appearance')}>
+            <ToggleRow icon="moon" label={tr('settings.darkMode')} value={isDark} onChange={() => toggle()} />
+          </Section>
+
+          {devOptions && (
+            <Section title={tr('set.developer')}>
+              {scanServerRow}
+            </Section>
+          )}
+        </View>
+      </View>
+
+      {/* About. Deliberately quiet: it is a version label first, and the
+          seven-tap developer toggle second. */}
+      <Pressable onPress={onVersionTap} hitSlop={8} style={{ alignSelf: 'center', marginTop: 22, paddingVertical: 8, paddingHorizontal: 16 }}>
+        <Text style={{ fontFamily: Fonts.family.bold, fontSize: 12, color: colors.inkFaint }}>
+          {`Piano Professor v${APP_VERSION}`}
+        </Text>
+      </Pressable>
+    </Screen>
   );
 }
